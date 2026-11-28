@@ -45,7 +45,11 @@ export function MarkdownText({
         }
         const List = b.kind === 'ul' ? 'ul' : 'ol';
         return (
-          <List key={i} className={`${paragraphClassName} ${b.kind === 'ul' ? 'list-disc' : 'list-decimal'} space-y-1 pl-6`}>
+          <List
+            key={i}
+            {...(b.kind === 'ol' && b.start !== 1 ? { start: b.start } : {})}
+            className={`${paragraphClassName} ${b.kind === 'ul' ? 'list-disc' : 'list-decimal'} space-y-1 pl-6`}
+          >
             {b.items.map((item, j) => <li key={j}>{renderInline(item)}</li>)}
           </List>
         );

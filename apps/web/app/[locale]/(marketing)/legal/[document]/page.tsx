@@ -73,13 +73,14 @@ export default async function LegalDocumentPage({ params }: PageParams) {
             <p className="mt-2 text-sm text-secondary">
               {t('updated', { date: formatDate(doc.updatedAt, intlLocale) })}
             </p>
-            <p className="mt-6 leading-relaxed text-secondary">{doc.intro}</p>
+            {doc.intro ? <p className="mt-6 leading-relaxed text-secondary">{doc.intro}</p> : null}
 
             <div className="mt-10 space-y-10">
-              {doc.sections.map((section) => (
-                <section key={section.heading}>
-                  <h2 className="text-xl font-semibold text-primary">{section.heading}</h2>
-                  <div className="mt-3 space-y-4">
+              {doc.sections.map((section, i) => (
+                <section key={`${i}-${section.heading}`}>
+                  {/* Документ без разделов (сплошной текст) — раздел без заголовка. */}
+                  {section.heading ? <h2 className="text-xl font-semibold text-primary">{section.heading}</h2> : null}
+                  <div className={section.heading ? 'mt-3 space-y-4' : 'space-y-4'}>
                     {section.paragraphsMarkdown.map((p, i) => (
                       <MarkdownText key={i} markdown={p} paragraphClassName="leading-relaxed text-primary/85" />
                     ))}

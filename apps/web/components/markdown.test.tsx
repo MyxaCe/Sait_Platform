@@ -22,6 +22,12 @@ describe('Markdown из CMS (ТД-009 п.7)', () => {
     expect(parseMarkdown('<script>alert(1)</script>')).toEqual([{ kind: 'p', inline: [{ kind: 'text', text: '<script>alert(1)</script>' }] }]);
   });
 
+  it('нумерация пункта из текста сохраняется: отдельный абзац «2. …» не становится «1.»', () => {
+    expect(parseMarkdown('2. Второй пункт')).toEqual([{ kind: 'ol', start: 2, items: [[{ kind: 'text', text: 'Второй пункт' }]] }]);
+    expect((parseMarkdown('1) а' + String.fromCharCode(10) + '2) б')[0] as { start: number }).start).toBe(1);
+    expect(parseMarkdown('1.1. Подпункт')[0]?.kind).toBe('p');
+  });
+
   it('звёздочка в обычном тексте не ломает разбор', () => {
     expect(parseInline('цена 2 * 3')).toEqual([{ kind: 'text', text: 'цена 2 * 3' }]);
   });

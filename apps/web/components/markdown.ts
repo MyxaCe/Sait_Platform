@@ -13,7 +13,9 @@ export type Inline =
 export type Block =
   | { kind: 'p'; inline: Inline[] }
   | { kind: 'h'; level: 2 | 3 | 4; inline: Inline[] }
-  | { kind: 'ul' | 'ol'; items: Inline[][] };
+  | { kind: 'ul'; items: Inline[][] }
+  /** start — номер первого пункта из текста: отдельный абзац «2. …» не превращается в «1.». */
+  | { kind: 'ol'; start: number; items: Inline[][] };
 
 export function safeHref(raw: string): { href: string; external: boolean } | null {
   const href = raw.trim();
@@ -66,7 +68,8 @@ export function parseMarkdown(markdown: string): Block[] {
       continue;
     }
     if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
-      blocks.push({ kind: 'ol', items: lines.map((l) => parseInline(l.replace(/^\s*\d+[.)]\s+/, ''))) });
+      const start = Number(/^\s*(\d+)/.exec(lines[0]!)![1]);
+      blocks.push({ kind: 'ol', start, items: lines.map((l) => parseInline(l.replace(/^\s*\d+[.)]\s+/, ''))) });
       continue;
     }
     blocks.push({ kind: 'p', inline: parseInline(lines.map((l) => l.trim()).join(' ')) });
