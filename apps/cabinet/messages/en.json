@@ -93,9 +93,9 @@
     "toLogin": "Sign in",
     "riskNote": "By opening an account you agree to the client agreement and risk disclosure.",
     "consentLabel": "I accept the <termsLink>{terms}</termsLink> and the <privacyLink>{privacy}</privacyLink> and confirm that I have read the <riskLink>{risk}</riskLink>",
-    "consentTerms": "Terms of Use",
+    "consentTerms": "Client Agreement",
     "consentPrivacy": "Privacy Policy",
-    "consentRisk": "Risk Disclosure"
+    "consentRisk": "Disclaimer"
   },
   "home": {
     "vipHint": "Trade more — get lower commissions",

@@ -92,10 +92,10 @@
     "toRegister": "Konto eröffnen",
     "toLogin": "Anmelden",
     "riskNote": "Mit der Kontoeröffnung stimmen Sie der Kundenvereinbarung und dem Risikohinweis zu.",
-    "consentLabel": "Ich akzeptiere die <termsLink>{terms}</termsLink> und die <privacyLink>{privacy}</privacyLink> und bestätige, dass ich die <riskLink>{risk}</riskLink> gelesen habe",
-    "consentTerms": "Nutzungsbedingungen",
+    "consentLabel": "Ich akzeptiere die <termsLink>{terms}</termsLink> und die <privacyLink>{privacy}</privacyLink> und bestätige, dass ich den <riskLink>{risk}</riskLink> gelesen habe",
+    "consentTerms": "Kundenvereinbarung",
     "consentPrivacy": "Datenschutzerklärung",
-    "consentRisk": "Risikohinweise"
+    "consentRisk": "Haftungsausschluss"
   },
   "home": {
     "vipHint": "Mehr handeln — niedrigere Kommissionen erhalten",

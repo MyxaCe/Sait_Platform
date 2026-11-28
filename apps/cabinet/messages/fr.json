@@ -92,10 +92,10 @@
     "toRegister": "Ouvrir un compte",
     "toLogin": "Se connecter",
     "riskNote": "En ouvrant un compte, vous acceptez le contrat client et l’avertissement sur les risques.",
-    "consentLabel": "J’accepte les <termsLink>{terms}</termsLink> et la <privacyLink>{privacy}</privacyLink> et je confirme avoir lu l’<riskLink>{risk}</riskLink>",
-    "consentTerms": "Conditions d’utilisation",
+    "consentLabel": "J’accepte l’<termsLink>{terms}</termsLink> et la <privacyLink>{privacy}</privacyLink> et je confirme avoir lu l’<riskLink>{risk}</riskLink>",
+    "consentTerms": "Accord client",
     "consentPrivacy": "Politique de confidentialité",
-    "consentRisk": "Avertissement sur les risques"
+    "consentRisk": "Avertissement"
   },
   "home": {
     "vipHint": "Tradez plus — payez moins de commissions",

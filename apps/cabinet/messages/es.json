@@ -92,10 +92,10 @@
     "toRegister": "Abrir cuenta",
     "toLogin": "Iniciar sesión",
     "riskNote": "Al abrir una cuenta, acepta el contrato de cliente y la advertencia de riesgos.",
-    "consentLabel": "Acepto los <termsLink>{terms}</termsLink> y la <privacyLink>{privacy}</privacyLink> y confirmo que he leído la <riskLink>{risk}</riskLink>",
-    "consentTerms": "Términos de uso",
+    "consentLabel": "Acepto el <termsLink>{terms}</termsLink> y la <privacyLink>{privacy}</privacyLink> y confirmo que he leído el <riskLink>{risk}</riskLink>",
+    "consentTerms": "Acuerdo con el Cliente",
     "consentPrivacy": "Política de privacidad",
-    "consentRisk": "Advertencia de riesgos"
+    "consentRisk": "Descargo de responsabilidad"
   },
   "home": {
     "vipHint": "Opere más y pague menos comisiones",
