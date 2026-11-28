@@ -93,9 +93,9 @@
     "toLogin": "Войти",
     "riskNote": "Открывая счёт, вы подтверждаете согласие с клиентским соглашением и уведомлением о рисках.",
     "consentLabel": "Я принимаю <termsLink>{terms}</termsLink> и <privacyLink>{privacy}</privacyLink>, а также подтверждаю, что ознакомлен(а) с <riskLink>{risk}</riskLink>",
-    "consentTerms": "Условия использования",
+    "consentTerms": "Клиентское соглашение",
     "consentPrivacy": "Политику конфиденциальности",
-    "consentRisk": "Уведомлением о рисках"
+    "consentRisk": "Отказом от ответственности"
   },
   "home": {
     "vipHint": "Торгуйте больше — получайте ниже комиссии",
