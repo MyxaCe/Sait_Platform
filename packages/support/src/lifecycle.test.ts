@@ -137,8 +137,32 @@ describe('жизненный цикл тикета', () => {
     expect(forOp?.messages.map((m) => m.visibility)).toEqual(['public', 'internal', 'public']);
     const chat = await getClientChat(db, userId);
     expect(chat.messages.map((m) => m.body)).toEqual(['Вопрос', 'Проверяем']);
+    expect(chat.messages[1]!.authorName).toBe('support');
     expect(JSON.stringify(chat)).not.toContain('AML');
+    expect(JSON.stringify(chat)).not.toContain('sup1');
+    expect(JSON.stringify(chat)).not.toContain('Ольга');
     expect((await journal('support.note.added'))).toHaveLength(1);
+  });
+
+  it('email-ответ подставляет support вместо внутреннего имени оператора в {{operator.name}}', async () => {
+    const r = await db.query(
+      `INSERT INTO support_tickets (user_id, contact_email, contact_name, locale, origin_channel, reply_channel, subject)
+       VALUES ($1, 'anna@client.test', 'Анна Клиентова', 'ru', 'email', 'email', 'Вопрос') RETURNING id`,
+      [userId],
+    );
+    const ticketId = String(r.rows[0]!.id);
+    const settings: SupportSettings = {
+      ...ALWAYS,
+      texts: {
+        ...ALWAYS.texts,
+        ru: { ...ALWAYS.texts.ru, signature: '—\n{{operator.name}}' },
+      },
+    };
+    const res = await operatorReply(db, settings, op, { ticketId, body: 'Ответ по почте' });
+    expect(res).toMatchObject({ ok: true, mailQueued: true });
+    const mail = await db.query(`SELECT body_text FROM outbound_mail WHERE ticket_id = $1`, [ticketId]);
+    expect(mail.rows[0]!.body_text).toContain('—\nsupport');
+    expect(mail.rows[0]!.body_text).not.toContain('Ольга');
   });
 
   it('непрочитанное: ответ оператора +1, открыл переписку — 0', async () => {

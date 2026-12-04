@@ -79,3 +79,4 @@ export const SUPPORT_ACTIONS = {
 } as const;
 
 export const SUPPORT_SYSTEM_OPERATOR = '00000000-0000-4000-8000-00000000c0b4';
+export const SUPPORT_PUBLIC_NAME = 'support';

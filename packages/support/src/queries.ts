@@ -1,5 +1,13 @@
 import type { Queryable } from '@broker/money';
-import { AWAITING_OPERATOR, supportAccess, type Channel, type ReplyChannel, type SupportRole, type TicketStatus } from './model';
+import {
+  AWAITING_OPERATOR,
+  SUPPORT_PUBLIC_NAME,
+  supportAccess,
+  type Channel,
+  type ReplyChannel,
+  type SupportRole,
+  type TicketStatus,
+} from './model';
 import type { MailStatus } from './outbound';
 import type { Actor } from './tickets';
 
@@ -467,8 +475,8 @@ export async function getClientChat(db: Queryable, userId: string, ticketId?: st
     };
   }
   const msgs = await db.query(
-    `SELECT m.id, m.author_kind, m.body_text, m.created_at, o.display_name AS operator_name
-       FROM support_messages m LEFT JOIN operators o ON o.id = m.author_operator_id
+    `SELECT m.id, m.author_kind, m.body_text, m.created_at
+       FROM support_messages m
       WHERE m.ticket_id = $1 AND m.visibility = 'public'
       ORDER BY m.created_at, m.id`,
     [t.id],
@@ -497,7 +505,7 @@ export async function getClientChat(db: Queryable, userId: string, ticketId?: st
       id: String(m.id),
       mine: m.author_kind === 'client',
       authorKind: m.author_kind as ClientMessageView['authorKind'],
-      authorName: m.author_kind === 'operator' ? ((m.operator_name as string | null) ?? null) : null,
+      authorName: m.author_kind === 'operator' ? SUPPORT_PUBLIC_NAME : null,
       body: String(m.body_text),
       createdAt: iso(m.created_at),
       attachments: byMsg.get(String(m.id)) ?? [],

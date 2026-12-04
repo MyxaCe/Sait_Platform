@@ -15,6 +15,7 @@ import {
   type StatusKey,
 } from '@broker/ui';
 import {
+  SUPPORT_PUBLIC_NAME,
   allowedTransitions,
   getTicketForOperator,
   listAssignableOperators,
@@ -229,7 +230,7 @@ export default async function TicketPage({ params }: { params: { number: string 
   ]);
   if (ctx) await recordContextView(supportPool(), actor, ticket.id, ctx.userId);
 
-  const vars = templateVars(settings, { number: ticket.number, subject: ticket.subject, contactName: ticket.clientName ?? ticket.contactName, locale: ticket.locale }, actor.displayName);
+  const vars = templateVars(settings, { number: ticket.number, subject: ticket.subject, contactName: ticket.clientName ?? ticket.contactName, locale: ticket.locale }, SUPPORT_PUBLIC_NAME);
   const templateOptions = templates.map((t) => ({ key: t.key, title: t.title, text: renderTemplate(t.body, vars) }));
   const closed = ticket.status === 'closed' || ticket.status === 'spam';
   const transitions = allowedTransitions(ticket.status)

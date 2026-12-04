@@ -3,6 +3,7 @@ import { appendJournalWithinTx, inTransaction, rollback, type PoolLike, type Que
 import { addBusinessMinutes, isWithinHours, slaMinutesFor } from './hours';
 import {
   SUPPORT_ACTIONS,
+  SUPPORT_PUBLIC_NAME,
   SUPPORT_SYSTEM_OPERATOR,
   canTransition,
   supportAccess,
@@ -501,7 +502,7 @@ export async function operatorReply(
 
     let mailQueued = false;
     if (t.reply_channel === 'email') {
-      const vars = templateVars(settings, { number: t.number, subject: t.subject, contactName: t.contact_name, locale: t.locale }, actor.displayName);
+      const vars = templateVars(settings, { number: t.number, subject: t.subject, contactName: t.contact_name, locale: t.locale }, SUPPORT_PUBLIC_NAME);
       const thread = await emailThread(tx, t.id);
       await enqueueMail(tx, {
         purpose: 'support_reply',
