@@ -324,10 +324,19 @@ export default async function ClientCardPage({
     if (live.state !== 'ok') return null;
     const a = live.accounts.find((x) => x.kind === kind);
     return a
-      ? { equityMinor: a.equityMinor, freeMarginMinor: a.freeMarginMinor, tradingFrozen: a.tradingFrozen, opened: a.opened }
-      : { equityMinor: null, freeMarginMinor: null, tradingFrozen: false, opened: false };
+      ? {
+          equityMinor: a.equityMinor,
+          freeMarginMinor: a.freeMarginMinor,
+          tradingFrozen: a.tradingFrozen,
+          opened: a.opened,
+          positions: a.positions,
+        }
+      : { equityMinor: null, freeMarginMinor: null, tradingFrozen: false, opened: false, positions: null };
   };
   const liveReal = liveOf('real');
+  const liveDemo = liveOf('demo');
+  const openRealCount = liveReal?.opened && Array.isArray(liveReal.positions) ? liveReal.positions.length : real.positions.length;
+  const openDemoCount = liveDemo?.opened && Array.isArray(liveDemo.positions) ? liveDemo.positions.length : demo.positions.length;
   const canMoney = canOperateMoney(operator?.role);
   const isAdmin = operator?.role === 'admin';
   const canDocs = canViewKycDocuments(operator?.role);
@@ -463,7 +472,7 @@ export default async function ClientCardPage({
         aria-label="Разделы карточки клиента"
         items={[
           { key: 'overview', label: 'Обзор', href: tabHref('overview') },
-          { key: 'trading', label: 'Торговля', href: tabHref('trading'), count: real.positions.length + demo.positions.length },
+          { key: 'trading', label: 'Торговля', href: tabHref('trading'), count: openRealCount + openDemoCount },
           {
             key: 'money',
             label: 'Деньги',
@@ -502,7 +511,13 @@ export default async function ClientCardPage({
           <div className="min-w-0 space-y-5">
             <Panel
               title="Реальный счёт"
-              description={real.lastActivityAt ? `Последняя торговая активность ${fmtDateTime(real.lastActivityAt)}` : 'Клиент на реальном счёте не торговал'}
+              description={
+                real.lastActivityAt
+                  ? `Последняя торговая активность ${fmtDateTime(real.lastActivityAt)}`
+                  : openRealCount > 0
+                    ? `Открытых позиций сейчас: ${openRealCount}`
+                    : 'Клиент на реальном счёте не торговал'
+              }
               actions={
                 <Link href={tabHref('trading')} className="text-[13px] font-medium text-accent hover:underline">
                   Позиции и сделки →

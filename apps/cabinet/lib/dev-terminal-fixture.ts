@@ -32,6 +32,7 @@ export async function devFixtureAccounts(userId: string): Promise<AccountsOutcom
         freeMarginMinor: null,
         usedMarginMinor: null,
         openPositions: null,
+        positions: null,
         tradingFrozen: false,
         leverage: null,
       };
@@ -49,6 +50,7 @@ export async function devFixtureAccounts(userId: string): Promise<AccountsOutcom
       freeMarginMinor: equity - used,
       usedMarginMinor: used,
       openPositions: null,
+      positions: null,
       tradingFrozen: kind === 'real' && Boolean(row.frozen),
       leverage: kind === 'real' ? 20 : 100,
     };

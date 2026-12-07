@@ -99,6 +99,20 @@ export function parseMoneyMoveResponse(body: unknown): MoneyMoveResult | null {
   };
 }
 
+export interface TerminalOpenPosition {
+  id: string;
+  symbol: string;
+  side: 'buy' | 'sell';
+  volume: number;
+  entryPrice: number;
+  markPrice: number | null;
+  unrealizedPnlMinor: number | null;
+  marginMinor: number | null;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  leverage: number | null;
+}
+
 export interface TerminalAccount {
   kind: AccountKind;
   accountId: string | null;
@@ -109,6 +123,7 @@ export interface TerminalAccount {
   freeMarginMinor: number | null;
   usedMarginMinor: number | null;
   openPositions: number | null;
+  positions: TerminalOpenPosition[] | null;
   tradingFrozen: boolean;
   leverage: number | null;
 }
@@ -117,6 +132,35 @@ function numOrNull(v: unknown): number | null {
   if (v === null || v === undefined) return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+function parsePositions(raw: unknown): TerminalOpenPosition[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: TerminalOpenPosition[] = [];
+  for (const item of raw) {
+    const p = item as Record<string, unknown> | null;
+    if (!p || typeof p !== 'object') continue;
+    const symbol = typeof p.symbol === 'string' && p.symbol.trim() ? p.symbol : null;
+    const side = p.side === 'buy' || p.side === 'sell' ? p.side : null;
+    const volume = numOrNull(p.volume);
+    const entryPrice = numOrNull(p.entry_price);
+    if (!symbol || !side || volume === null || entryPrice === null) continue;
+    const id = typeof p.id === 'string' && p.id ? p.id : `${symbol}-${side}-${out.length}`;
+    out.push({
+      id,
+      symbol,
+      side,
+      volume,
+      entryPrice,
+      markPrice: numOrNull(p.mark_price),
+      unrealizedPnlMinor: numOrNull(p.unrealized_pnl_minor),
+      marginMinor: numOrNull(p.margin_minor),
+      stopLoss: numOrNull(p.stop_loss),
+      takeProfit: numOrNull(p.take_profit),
+      leverage: numOrNull(p.leverage),
+    });
+  }
+  return out;
 }
 
 export function parseAccountsResponse(body: unknown): TerminalAccount[] | null {
@@ -136,6 +180,7 @@ export function parseAccountsResponse(body: unknown): TerminalAccount[] | null {
       freeMarginMinor: numOrNull(a.free_margin_minor),
       usedMarginMinor: numOrNull(a.used_margin_minor),
       openPositions: numOrNull(a.open_positions),
+      positions: parsePositions(a.positions),
       tradingFrozen: a.trading_frozen === true,
       leverage: numOrNull(a.leverage),
     });

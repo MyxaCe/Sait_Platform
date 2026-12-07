@@ -86,9 +86,65 @@ describe('клиент internal-маршрутов терминала', () => {
     const out = await c.accounts('u');
     expect(seen[0]!.init.method).toBe('GET');
     expect(seen[0]!.url).toMatch(/\/internal\/sites\/apex-ru\/users\/u\/accounts$/);
-    expect(out.state === 'ok' && out.accounts.map((a) => [a.kind, a.equityMinor])).toEqual([
-      ['demo', 1000500],
-      ['real', null],
+    expect(out.state === 'ok' && out.accounts.map((a) => [a.kind, a.equityMinor, a.positions])).toEqual([
+      ['demo', 1000500, null],
+      ['real', null, null],
+    ]);
+  });
+
+  it('accounts: разбирает живой массив открытых позиций, когда терминал его отдаёт', async () => {
+    const { c } = client(() =>
+      json(200, {
+        tenant: 'apex-ru',
+        sub: 'u',
+        accounts: [
+          {
+            account_kind: 'real',
+            account_id: 'r',
+            opened: true,
+            currency: 'USD',
+            balance_minor: 34482,
+            equity_minor: 31492,
+            free_margin_minor: 20698,
+            used_margin_minor: 10794,
+            open_positions: 1,
+            positions: [
+              {
+                id: '1',
+                symbol: 'EURUSD',
+                side: 'sell',
+                volume: 5000,
+                entry_price: 1.07945,
+                mark_price: 1.08543,
+                unrealized_pnl_minor: -2990,
+                margin_minor: 10794,
+                stop_loss: null,
+                take_profit: 1.0774,
+                leverage: 50,
+              },
+            ],
+            trading_frozen: false,
+          },
+        ],
+      }),
+    );
+    const out = await c.accounts('u');
+    expect(out.state).toBe('ok');
+    if (out.state !== 'ok') throw new Error();
+    expect(out.accounts[0]!.positions).toEqual([
+      {
+        id: '1',
+        symbol: 'EURUSD',
+        side: 'sell',
+        volume: 5000,
+        entryPrice: 1.07945,
+        markPrice: 1.08543,
+        unrealizedPnlMinor: -2990,
+        marginMinor: 10794,
+        stopLoss: null,
+        takeProfit: 1.0774,
+        leverage: 50,
+      },
     ]);
   });
 

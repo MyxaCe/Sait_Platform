@@ -7,6 +7,7 @@ import {
   ToneBadge,
   type DataTableColumn,
 } from '@broker/ui';
+import type { TerminalOpenPosition } from '@broker/money';
 import {
   RECENT_TRADES_LIMIT,
   type ClientTrading,
@@ -54,11 +55,35 @@ function tradeColumns(currency: string): DataTableColumn<TradingTrade>[] {
   ];
 }
 
+function livePositionColumns(currency: string): DataTableColumn<TerminalOpenPosition>[] {
+  return [
+    { key: 'symbol', header: 'Инструмент', cell: (p) => <span className="font-medium">{p.symbol}</span> },
+    { key: 'side', header: 'Сторона', width: '8rem', cell: (p) => <SideCell side={p.side} /> },
+    { key: 'volume', header: 'Объём', numeric: true, width: '8rem', cell: (p) => num(p.volume) },
+    { key: 'entry', header: 'Цена входа', numeric: true, width: '9rem', cell: (p) => num(p.entryPrice) },
+    {
+      key: 'mark',
+      header: 'Текущая цена',
+      numeric: true,
+      width: '9rem',
+      cell: (p) => (p.markPrice !== null ? num(p.markPrice) : '—'),
+    },
+    {
+      key: 'pnl',
+      header: `P&L, ${currency}`,
+      numeric: true,
+      width: '9rem',
+      cell: (p) => <Money minor={p.unrealizedPnlMinor} currency={currency} signed tone="auto" hideCurrency />,
+    },
+  ];
+}
+
 export interface LiveAccount {
   equityMinor: number | null;
   freeMarginMinor: number | null;
   tradingFrozen: boolean;
   opened: boolean;
+  positions?: TerminalOpenPosition[] | null;
 }
 
 function Stat({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
@@ -115,6 +140,8 @@ export function TradingSection({
   live?: LiveAccount | null;
 }) {
   const currency = trading.account?.currency ?? (kind === 'real' ? 'USDT' : 'USD');
+  const livePositions = live?.opened && Array.isArray(live.positions) ? live.positions : null;
+  const openCount = livePositions ? livePositions.length : trading.positions.length;
 
   return (
     <div className="space-y-4">
@@ -129,7 +156,11 @@ export function TradingSection({
           </>
         }
         description={
-          trading.lastActivityAt ? `Последняя торговая активность: ${fmtDateTime(trading.lastActivityAt)}` : 'Клиент на этом счёте не торговал'
+          trading.lastActivityAt
+            ? `Последняя торговая активность: ${fmtDateTime(trading.lastActivityAt)}`
+            : openCount > 0
+              ? `Открытых позиций сейчас: ${openCount}`
+              : 'Клиент на этом счёте не торговал'
         }
       >
         {live === null ? (
@@ -140,15 +171,31 @@ export function TradingSection({
         <AccountStats trading={trading} kind={kind} live={live} />
       </Panel>
 
-      <Panel title="Открытые позиции" count={trading.positions.length} description="По снимку проекции; цена входа, без текущей оценки" flush>
-        <DataTable
-          bare
-          aria-label={`Открытые позиции — ${title}`}
-          columns={POSITION_COLUMNS}
-          rows={trading.positions}
-          rowKey={(p) => p.id}
-          empty={<EmptyState size="compact" title="Открытых позиций нет" />}
-        />
+      <Panel
+        title="Открытые позиции"
+        count={openCount}
+        description={livePositions ? 'Терминал, сейчас' : 'По снимку проекции; цена входа, без текущей оценки'}
+        flush
+      >
+        {livePositions ? (
+          <DataTable
+            bare
+            aria-label={`Открытые позиции — ${title}`}
+            columns={livePositionColumns(currency)}
+            rows={livePositions}
+            rowKey={(p) => p.id}
+            empty={<EmptyState size="compact" title="Открытых позиций нет" />}
+          />
+        ) : (
+          <DataTable
+            bare
+            aria-label={`Открытые позиции — ${title}`}
+            columns={POSITION_COLUMNS}
+            rows={trading.positions}
+            rowKey={(p) => p.id}
+            empty={<EmptyState size="compact" title="Открытых позиций нет" />}
+          />
+        )}
       </Panel>
 
       <Panel

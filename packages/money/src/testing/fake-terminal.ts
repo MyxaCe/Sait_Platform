@@ -114,6 +114,7 @@ export class FakeTerminal implements TerminalMoneyClient {
           freeMarginMinor: null,
           usedMarginMinor: null,
           openPositions: 0,
+          positions: null,
           tradingFrozen: this.frozen.get(userId) ?? false,
           leverage: null,
         },
