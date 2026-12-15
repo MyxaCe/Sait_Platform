@@ -3,9 +3,10 @@ import type { OperatorRole } from '../auth/session';
 
 const session = vi.hoisted(() => ({ role: 'admin' as OperatorRole | null }));
 const lib = vi.hoisted(() => ({
-  initiateManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const, replay: false })),
-  approveManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const })),
-  retryManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const })),
+  initiateManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const, type: 'credit' as const, replay: false })),
+  initiateManualDebit: vi.fn(async () => ({ ok: true as const, commandId: 'd1', state: 'executed' as const, type: 'debit' as const, replay: false })),
+  approveManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const, type: 'credit' as const })),
+  retryManualCredit: vi.fn(async () => ({ ok: true as const, commandId: 'c1', state: 'executed' as const, type: 'credit' as const })),
   declineManualCredit: vi.fn(async () => ({ ok: true as const })),
 }));
 
@@ -42,6 +43,7 @@ describe('прямой POST денежных экшенов: роль — из �
     it(`${role} → forbidden, до библиотеки дело не доходит`, async () => {
       session.role = role;
       expect(await actions.manualCreditAction({}, form(CREDIT))).toEqual({ error: 'forbidden' });
+      expect(await actions.manualDebitAction({}, form(CREDIT))).toEqual({ error: 'forbidden' });
       expect(await actions.approveCreditAction({}, form(CMD))).toEqual({ error: 'forbidden' });
       expect(await actions.retryCreditAction({}, form(CMD))).toEqual({ error: 'forbidden' });
       expect(await actions.declineCreditAction({}, form(CMD))).toEqual({ error: 'forbidden' });
@@ -72,6 +74,23 @@ describe('прямой POST денежных экшенов: роль — из �
   it('finance_operator: плохая сумма — отказ до библиотеки', async () => {
     session.role = 'finance_operator';
     expect(await actions.manualCreditAction({}, form({ ...CREDIT, amount: '-5' }))).toEqual({ error: 'invalidAmount' });
+    expect(await actions.manualDebitAction({}, form({ ...CREDIT, amount: '0' }))).toEqual({ error: 'invalidAmount' });
     expect(lib.initiateManualCredit).not.toHaveBeenCalled();
+    expect(lib.initiateManualDebit).not.toHaveBeenCalled();
+  });
+
+  it('admin: manualDebitAction передаёт сумму в центах и основание в initiateManualDebit', async () => {
+    session.role = 'admin';
+    const r = await actions.manualDebitAction({}, form({ userId: CREDIT.userId, amount: '500.00', reason: 'P2P Withdrawal' }));
+    expect(r).toEqual({ ok: true, message: 'Списано с реального счёта клиента.' });
+    expect(lib.initiateManualDebit).toHaveBeenCalledWith(
+      {
+        actor: { operatorId: 'op-1', role: 'admin', login: 't' },
+        userId: CREDIT.userId,
+        amountMinor: 50_000,
+        basis: 'P2P Withdrawal',
+      },
+      expect.anything(),
+    );
   });
 });

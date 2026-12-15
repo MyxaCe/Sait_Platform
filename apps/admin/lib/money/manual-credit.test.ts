@@ -7,6 +7,7 @@ import {
   approveManualCredit,
   declineManualCredit,
   initiateManualCredit,
+  initiateManualDebit,
   manualCreditRef,
   retryManualCredit,
   type CreditActor,
@@ -230,5 +231,57 @@ describe('права и проверки до создания команды', 
     if (saved !== undefined) process.env.MONEY_SIGNING_KEY_PEM_B64 = saved;
     expect((await db.query(`SELECT count(*)::int AS n FROM money_commands`)).rows[0]!.n).toBe(0);
     expect(term.calls).toEqual([]);
+  });
+});
+
+describe('ручной вывод (debit): списание с реального счёта через денежную команду', () => {
+  beforeEach(() => {
+    process.env.MONEY_BOOTSTRAP_MODE = 'true';
+  });
+
+  it('bootstrap admin → списание в терминале, запись type=debit в истории и журнале', async () => {
+    term.balances.set(client, 100_000);
+    const r = await initiateManualDebit(
+      { actor: admin, userId: client, amountMinor: 50_000, basis: 'P2P Withdrawal' },
+      deps(),
+    );
+    expect(r).toMatchObject({ ok: true, state: 'executed', type: 'debit', replay: false });
+    if (!r.ok) throw new Error();
+    expect(term.balances.get(client)).toBe(50_000);
+    expect(term.calls).toEqual([
+      { op: 'withdraw', userId: client, ref: manualCreditRef(r.commandId), amount: 50_000 },
+    ]);
+    expect(routes.withdraw('site', client)).toContain('/real/withdraw');
+
+    const row = await command(r.commandId);
+    expect(row).toMatchObject({ state: 'executed', type: 'debit', basis_ref: 'P2P Withdrawal' });
+
+    const [listed] = await listManualCredits({ userId: client }, db);
+    expect(listed).toMatchObject({ id: r.commandId, type: 'debit', state: 'executed', amountMinor: 50_000, basis: 'P2P Withdrawal' });
+  });
+
+  it('терминал отказал (недостаточно свободной маржи) → rejected, баланс не изменён', async () => {
+    term.balances.set(client, 10_000);
+    term.next = ['insufficient_free_margin'];
+    const r = await initiateManualDebit(
+      { actor: admin, userId: client, amountMinor: 50_000, basis: 'P2P Withdrawal' },
+      deps(),
+    );
+    expect(r).toMatchObject({ ok: false, type: 'debit', reason: 'terminalRefused', code: 'insufficient_free_margin' });
+    expect(term.balances.get(client)).toBe(10_000);
+    expect(await command(r.commandId!)).toMatchObject({ state: 'rejected', type: 'debit', result_code: 'insufficient_free_margin' });
+  });
+
+  it('терминал не ответил → dispatched, повтор с тем же ключом не списывает дважды', async () => {
+    term.balances.set(client, 100_000);
+    term.next = ['apply-then-unavailable'];
+    const r = await initiateManualDebit(
+      { actor: admin, userId: client, amountMinor: 50_000, basis: 'P2P Withdrawal' },
+      deps(),
+    );
+    expect(r).toMatchObject({ ok: false, type: 'debit', reason: 'terminalUnavailable' });
+    const again = await retryManualCredit({ actor: fin, commandId: r.commandId!, note: 'повтор' }, deps());
+    expect(again).toMatchObject({ ok: true, state: 'executed', type: 'debit', replay: true });
+    expect(term.balances.get(client)).toBe(50_000);
   });
 });

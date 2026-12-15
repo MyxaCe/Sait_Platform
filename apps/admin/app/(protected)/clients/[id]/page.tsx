@@ -65,7 +65,7 @@ import { WithdrawLimitPanel } from './_components/WithdrawLimitPanel';
 import { ManualOnlyPanel } from './_components/ManualOnlyPanel';
 import { formatBpsPercent } from '@/lib/crypto/withdraw-limit';
 import { listManualCredits } from '@/lib/money/credit-queries';
-import { ManualCreditForm } from '../../_money/ManualCreditForms';
+import { ManualCreditForm, ManualDebitForm } from '../../_money/ManualCreditForms';
 import { ManualCreditsTable, PendingCreditCard, needsRetry } from '../../_money/ManualCredits';
 
 export const dynamic = 'force-dynamic';
@@ -687,19 +687,19 @@ export default async function ClientCardPage({
             />
           </Panel>
           <Panel
-            title="Ручные зачисления"
+            title="Ручные операции"
             count={manualCredits.length}
-            description="Зачисления администрацией на реальный счёт — денежные команды с подписью, каждая в журнале."
+            description="Ручные зачисления и выводы администрацией по реальному счёту — денежные команды с подписью, каждая в журнале."
             actions={
               canMoney ? (
                 <Link href="/money?tab=credits" className="text-[13px] font-medium text-accent hover:underline">
-                  Все ручные зачисления →
+                  Все ручные операции →
                 </Link>
               ) : undefined
             }
             flush
           >
-            <ManualCreditsTable rows={manualCredits} withClient={false} label="Ручные зачисления клиента" />
+            <ManualCreditsTable rows={manualCredits} withClient={false} label="Ручные операции клиента" />
           </Panel>
           {canMoney && creditsOpen.length > 0 ? (
             <Panel title="Ждут действия" count={creditsOpen.length} description="Второе подтверждение или повтор отправки в терминал.">
@@ -721,6 +721,15 @@ export default async function ClientCardPage({
                 className="self-start"
               >
                 <ManualCreditForm userId={card.userId} clientName={card.fullName} clientEmail={card.email} />
+              </Panel>
+            ) : null}
+            {canMoney ? (
+              <Panel
+                title="Вывести вручную"
+                description="Если вывод прошёл вне блокчейна (на карту / P2P): списание с реального счёта с основанием через денежную команду. Основание увидит клиент в истории операций."
+                className="self-start"
+              >
+                <ManualDebitForm userId={card.userId} clientName={card.fullName} clientEmail={card.email} />
               </Panel>
             ) : null}
             {canMoney ? (

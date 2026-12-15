@@ -17,8 +17,14 @@ export const MANUAL_CREDIT_SCALE = 2;
 
 export const manualCreditRef = (commandId: string) => `cmd:${commandId}`;
 
+export type ManualMoveType = 'credit' | 'debit';
+
 export interface CreditTerminal {
   deposit(
+    userId: string,
+    body: { amount_minor: number; external_ref: string; operator: string; reason: string },
+  ): Promise<MoneyMoveOutcome>;
+  withdraw?(
     userId: string,
     body: { amount_minor: number; external_ref: string; operator: string; reason: string },
   ): Promise<MoneyMoveOutcome>;
@@ -35,10 +41,10 @@ export interface CreditActor {
 }
 
 export type ExecuteResult =
-  | { ok: true; state: 'executed'; replay: boolean; terminalSeq: number | null }
-  | { ok: false; reason: 'terminalRefused'; code: string }
-  | { ok: false; reason: 'terminalUnavailable'; detail: string }
-  | { ok: false; reason: 'notFound' | 'illegalState' | 'unsupportedType' };
+  | { ok: true; state: 'executed'; type: ManualMoveType; replay: boolean; terminalSeq: number | null }
+  | { ok: false; type?: ManualMoveType; reason: 'terminalRefused'; code: string }
+  | { ok: false; type?: ManualMoveType; reason: 'terminalUnavailable'; detail: string }
+  | { ok: false; type?: ManualMoveType; reason: 'notFound' | 'illegalState' | 'unsupportedType' };
 
 export type ManualCreditFailure =
   | 'forbidden'
@@ -58,10 +64,10 @@ export type ManualCreditFailure =
   | 'missingIncident';
 
 export type ManualCreditResult =
-  | { ok: true; commandId: string; state: 'executed' | 'awaiting_second_approval'; replay?: boolean }
-  | { ok: false; commandId?: string; reason: 'terminalRefused'; code: string }
-  | { ok: false; commandId?: string; reason: 'terminalUnavailable'; detail: string }
-  | { ok: false; commandId?: string; reason: ManualCreditFailure };
+  | { ok: true; commandId: string; state: 'executed' | 'awaiting_second_approval'; type?: ManualMoveType; replay?: boolean }
+  | { ok: false; commandId?: string; type?: ManualMoveType; reason: 'terminalRefused'; code: string }
+  | { ok: false; commandId?: string; type?: ManualMoveType; reason: 'terminalUnavailable'; detail: string }
+  | { ok: false; commandId?: string; type?: ManualMoveType; reason: ManualCreditFailure };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -134,7 +140,7 @@ async function settle(
       balanceMinor: outcome.balanceMinor,
       replay: outcome.replay,
     });
-    result = { ok: true, state: 'executed', replay: outcome.replay, terminalSeq: outcome.seq };
+    result = { ok: true, state: 'executed', type: cmd.type as ManualMoveType, replay: outcome.replay, terminalSeq: outcome.seq };
   } else if (outcome.state === 'refused') {
     const t = transition('dispatched', { kind: 'reject' });
     if (!t.ok) throw new Error('переход dispatched → rejected запрещён стейт-машиной');
@@ -149,7 +155,7 @@ async function settle(
       code: outcome.code,
       status: outcome.status,
     });
-    result = { ok: false, reason: 'terminalRefused', code: outcome.code };
+    result = { ok: false, type: cmd.type as ManualMoveType, reason: 'terminalRefused', code: outcome.code };
   } else {
     await client.query(
       `UPDATE money_commands
@@ -162,7 +168,7 @@ async function settle(
       ...common,
       reason: outcome.reason,
     });
-    result = { ok: false, reason: 'terminalUnavailable', detail: outcome.reason };
+    result = { ok: false, type: cmd.type as ManualMoveType, reason: 'terminalUnavailable', detail: outcome.reason };
   }
   await client.query(`UPDATE money_commands SET last_journal_seq = $2 WHERE id = $1`, [cmd.id, seq]);
   return result;
@@ -187,27 +193,37 @@ export async function executeCommand(
       await client.query('ROLLBACK');
       return { ok: false, reason: 'notFound' };
     }
-    if (cmd.type !== 'credit') {
+    if (cmd.type !== 'credit' && cmd.type !== 'debit') {
       await client.query('ROLLBACK');
       return { ok: false, reason: 'unsupportedType' };
     }
     if (cmd.state !== 'signed' && cmd.state !== 'dispatched') {
       await client.query('ROLLBACK');
-      return { ok: false, reason: 'illegalState' };
+      return { ok: false, type: cmd.type, reason: 'illegalState' };
     }
     if (cmd.state === 'signed') {
       const t = transition('signed', { kind: 'dispatch' });
       if (!t.ok) {
         await client.query('ROLLBACK');
-        return { ok: false, reason: 'illegalState' };
+        return { ok: false, type: cmd.type, reason: 'illegalState' };
       }
     }
-    const outcome = await deps.terminal.deposit(cmd.account_id, {
+    const moveBody = {
       amount_minor: Number(cmd.amount_minor),
       external_ref: manualCreditRef(cmd.id),
       operator: actor.login,
       reason: cmd.basis_ref,
-    });
+    };
+    let outcome: MoneyMoveOutcome;
+    if (cmd.type === 'debit') {
+      if (!deps.terminal.withdraw) {
+        await client.query('ROLLBACK');
+        return { ok: false, type: 'debit', reason: 'unsupportedType' };
+      }
+      outcome = await deps.terminal.withdraw(cmd.account_id, moveBody);
+    } else {
+      outcome = await deps.terminal.deposit(cmd.account_id, moveBody);
+    }
     const result = await settle(client, actor, cmd, outcome, note?.trim() || null);
     await client.query('COMMIT');
     return result;
@@ -220,11 +236,12 @@ export async function executeCommand(
 }
 
 function fromExecute(commandId: string, r: ExecuteResult): ManualCreditResult {
-  if (r.ok) return { ok: true, commandId, state: 'executed', replay: r.replay };
+  if (r.ok) return { ok: true, commandId, state: 'executed', type: r.type, replay: r.replay };
   return { ...r, commandId };
 }
 
-export async function initiateManualCredit(
+async function initiateManualMove(
+  type: ManualMoveType,
   input: { actor: CreditActor; userId: string; amountMinor: number; basis: string },
   deps: ManualCreditDeps,
 ): Promise<ManualCreditResult> {
@@ -242,7 +259,7 @@ export async function initiateManualCredit(
     {
       initiatorId: actor.operatorId,
       initiatorRole: actor.role,
-      type: 'credit',
+      type,
       accountId: input.userId,
       amount: {
         amountMinor: String(input.amountMinor),
@@ -255,11 +272,25 @@ export async function initiateManualCredit(
   );
   if (!init.ok) return { ok: false, reason: init.reason };
   if (init.state === 'awaiting_second_approval') {
-    return { ok: true, commandId: init.commandId, state: 'awaiting_second_approval' };
+    return { ok: true, commandId: init.commandId, state: 'awaiting_second_approval', type };
   }
   const signed = await signCommand(init.commandId, deps);
-  if (!signed.ok) return { ok: false, commandId: init.commandId, reason: signed.reason };
+  if (!signed.ok) return { ok: false, commandId: init.commandId, type, reason: signed.reason };
   return fromExecute(init.commandId, await executeCommand(init.commandId, actor, deps));
+}
+
+export async function initiateManualCredit(
+  input: { actor: CreditActor; userId: string; amountMinor: number; basis: string },
+  deps: ManualCreditDeps,
+): Promise<ManualCreditResult> {
+  return initiateManualMove('credit', input, deps);
+}
+
+export async function initiateManualDebit(
+  input: { actor: CreditActor; userId: string; amountMinor: number; basis: string },
+  deps: ManualCreditDeps,
+): Promise<ManualCreditResult> {
+  return initiateManualMove('debit', input, deps);
 }
 
 export async function approveManualCredit(

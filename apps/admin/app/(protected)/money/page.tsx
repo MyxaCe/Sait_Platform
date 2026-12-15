@@ -179,7 +179,7 @@ export default async function MoneyPage({
           },
           {
             key: 'credits',
-            label: 'Ручные зачисления',
+            label: 'Ручные операции',
             href: moneyHref({ tab: 'credits' }),
             count: creditsAwaiting.length + creditsRetry.length,
             countTone: creditsAwaiting.length + creditsRetry.length > 0 ? 'warning' : 'default',
@@ -209,7 +209,7 @@ export default async function MoneyPage({
           <Panel
             title="Ожидают подтверждения"
             count={creditsAwaiting.length}
-            description="Ручные зачисления, которым нужно второе подтверждение другим оператором с правом на деньги."
+            description="Ручные зачисления и выводы, которым нужно второе подтверждение другим оператором с правом на деньги."
           >
             {creditsAwaiting.length === 0 ? (
               <EmptyState size="compact" title="Подтверждать нечего" />
@@ -225,7 +225,7 @@ export default async function MoneyPage({
             <Panel
               title="Терминал не подтвердил"
               count={creditsRetry.length}
-              description="Терминал не ответил на зачисление — исход неизвестен. Повтор идёт с тем же ключом команды и не зачислит дважды."
+              description="Терминал не ответил на операцию — исход неизвестен. Повтор идёт с тем же ключом команды и не проведёт операцию дважды."
             >
               <div className="space-y-3">
                 {creditsRetry.map((c) => (
@@ -235,12 +235,12 @@ export default async function MoneyPage({
             </Panel>
           ) : null}
           <Panel
-            title="История ручных зачислений"
+            title="История ручных операций"
             count={credits.length}
-            description="Создаются из карточки клиента: вкладка «Деньги» → «Зачислить вручную»."
+            description="Создаются из карточки клиента: вкладка «Деньги» → «Зачислить вручную» или «Вывести вручную»."
             flush
           >
-            <ManualCreditsTable rows={credits} withClient label="История ручных зачислений" />
+            <ManualCreditsTable rows={credits} withClient label="История ручных операций" />
           </Panel>
         </div>
       ) : tab === 'deposits' ? (

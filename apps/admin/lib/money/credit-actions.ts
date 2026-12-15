@@ -11,6 +11,7 @@ import {
   approveManualCredit,
   declineManualCredit,
   initiateManualCredit,
+  initiateManualDebit,
   retryManualCredit,
   type CreditActor,
   type ManualCreditResult,
@@ -27,13 +28,32 @@ async function creditActor(): Promise<CreditActor | null> {
 }
 
 function toState(r: ManualCreditResult): MoneyActionState {
+  const isDebit = r.type === 'debit';
   if (r.ok) {
-    return r.state === 'executed'
-      ? { ok: true, message: r.replay ? 'Зачисление уже было проведено терминалом — повтор ничего не добавил.' : 'Зачислено на реальный счёт клиента.' }
-      : { ok: true, message: 'Команда создана и ждёт второго подтверждения другим оператором (раздел «Деньги» → «Ручные зачисления»).' };
+    if (r.state === 'executed') {
+      if (isDebit) {
+        return {
+          ok: true,
+          message: r.replay
+            ? 'Списание уже было проведено терминалом — повтор ничего не снял.'
+            : 'Списано с реального счёта клиента.',
+        };
+      }
+      return {
+        ok: true,
+        message: r.replay
+          ? 'Зачисление уже было проведено терминалом — повтор ничего не добавил.'
+          : 'Зачислено на реальный счёт клиента.',
+      };
+    }
+    return {
+      ok: true,
+      message:
+        'Команда создана и ждёт второго подтверждения другим оператором (раздел «Деньги» → «Ручные операции»).',
+    };
   }
   if (r.reason === 'terminalRefused') return { error: 'terminalRefused', detail: r.code };
-  if (r.reason === 'terminalUnavailable') return { error: 'creditUnavailable' };
+  if (r.reason === 'terminalUnavailable') return { error: isDebit ? 'debitUnavailable' : 'creditUnavailable' };
   return { error: r.reason };
 }
 
@@ -49,6 +69,20 @@ export async function manualCreditAction(_prev: MoneyActionState, fd: FormData):
   if (!amount.ok) return { error: 'invalidAmount' };
   const userId = str(fd, 'userId');
   const r = await initiateManualCredit(
+    { actor, userId, amountMinor: amount.cents, basis: str(fd, 'reason') },
+    { terminal: terminalMoney() },
+  );
+  revalidate(userId);
+  return toState(r);
+}
+
+export async function manualDebitAction(_prev: MoneyActionState, fd: FormData): Promise<MoneyActionState> {
+  const actor = await creditActor();
+  if (!actor) return { error: 'forbidden' };
+  const amount = parseUsdtAmountToCents(str(fd, 'amount'));
+  if (!amount.ok) return { error: 'invalidAmount' };
+  const userId = str(fd, 'userId');
+  const r = await initiateManualDebit(
     { actor, userId, amountMinor: amount.cents, basis: str(fd, 'reason') },
     { terminal: terminalMoney() },
   );

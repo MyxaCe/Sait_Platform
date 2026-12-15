@@ -4,10 +4,10 @@ import type { ManualCreditRow } from '@/lib/money/credit-queries';
 import { fmtDateTime } from '@/lib/ui/format';
 import { ApproveCreditForm, DeclineCreditForm, RetryCreditForm, type CreditFacts } from './ManualCreditForms';
 
-export function creditStateView(r: Pick<ManualCreditRow, 'state' | 'resultCode'>): { tone: StatusTone; label: string } {
+export function creditStateView(r: Pick<ManualCreditRow, 'state' | 'resultCode'> & { type?: 'credit' | 'debit' }): { tone: StatusTone; label: string } {
   switch (r.state) {
     case 'executed':
-      return { tone: 'positive', label: 'Зачислено' };
+      return { tone: 'positive', label: r.type === 'debit' ? 'Списано' : 'Зачислено' };
     case 'awaiting_second_approval':
       return { tone: 'warning', label: 'Ждёт подтверждения' };
     case 'dispatched':
@@ -28,6 +28,7 @@ export const needsRetry = (r: ManualCreditRow) => r.state === 'dispatched' || r.
 export function creditFacts(r: ManualCreditRow): CreditFacts {
   return {
     commandId: r.id,
+    type: r.type,
     userId: r.userId,
     clientName: r.clientName ?? 'Без имени',
     clientEmail: r.clientEmail ?? r.userId,
@@ -64,7 +65,24 @@ function columns(withClient: boolean): DataTableColumn<ManualCreditRow>[] {
           },
         ]
       : []),
-    { key: 'amount', header: 'Сумма', numeric: true, width: '9rem', cell: (r) => <Money minor={r.amountMinor} currency="USDT" /> },
+    {
+      key: 'type',
+      header: 'Тип',
+      width: '7.5rem',
+      cell: (r) =>
+        r.type === 'debit' ? (
+          <ToneBadge tone="neutral">Вывод</ToneBadge>
+        ) : (
+          <ToneBadge tone="info">Зачисление</ToneBadge>
+        ),
+    },
+    {
+      key: 'amount',
+      header: 'Сумма',
+      numeric: true,
+      width: '9.5rem',
+      cell: (r) => <Money minor={r.type === 'debit' ? -r.amountMinor : r.amountMinor} currency="USDT" signed />,
+    },
     {
       key: 'state',
       header: 'Статус',
@@ -118,7 +136,7 @@ export function ManualCreditsTable({ rows, withClient, label }: { rows: ManualCr
       rows={rows}
       rowKey={(r) => r.id}
       rowTone={(r) => (r.state === 'dispatched' || r.state === 'awaiting_second_approval' ? 'warning' : r.state === 'rejected' ? 'negative' : undefined)}
-      empty={<EmptyState size="compact" title="Ручных зачислений не было" />}
+      empty={<EmptyState size="compact" title="Ручных операций не было" />}
     />
   );
 }
@@ -127,12 +145,14 @@ export function PendingCreditCard({ row, operatorId, canAct }: { row: ManualCred
   const facts = creditFacts(row);
   const own = operatorId !== null && row.initiatorId === operatorId;
   const v = creditStateView(row);
+  const isDebit = row.type === 'debit';
   return (
     <article className="border-border space-y-4 rounded-md border p-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-primary text-sm font-semibold">
-            <Money minor={row.amountMinor} currency="USDT" className="text-[15px]" /> →{' '}
+            <Money minor={isDebit ? -row.amountMinor : row.amountMinor} currency="USDT" signed className="text-[15px]" />{' '}
+            {isDebit ? '←' : '→'}{' '}
             <Link href={`/clients/${row.userId}?tab=money`} className="text-accent hover:underline">
               {facts.clientName}
             </Link>
