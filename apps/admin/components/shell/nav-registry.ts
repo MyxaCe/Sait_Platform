@@ -24,6 +24,7 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', group: 'overview', label: 'Дашборд', href: '/', icon: 'dashboard', roles: SECTIONS.dashboard.roles, exact: true },
   { key: 'clients', group: 'compliance', label: 'Клиенты', href: '/clients', icon: 'clients', roles: SECTIONS.clients.roles },
+  { key: 'my_clients', group: 'compliance', label: 'Мои клиенты', href: '/my-clients', icon: 'clients', roles: SECTIONS.my_clients.roles },
   { key: 'kyc', group: 'compliance', label: 'Верификация', href: '/kyc', icon: 'kyc', roles: SECTIONS.kyc.roles },
   { key: 'aml', group: 'compliance', label: 'AML-скрининг', href: '/aml', icon: 'aml', roles: SECTIONS.aml.roles },
   { key: 'support', group: 'compliance', label: 'Поддержка', href: '/support', icon: 'support', roles: SECTIONS.support.roles },

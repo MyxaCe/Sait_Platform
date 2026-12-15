@@ -18,15 +18,16 @@ import { canOperateMoney } from '../crypto/runtime';
 import { canViewPromo } from '../promo/runtime';
 
 const EXPECTED: Record<OperatorRole, SectionKey[]> = {
-  admin: ['dashboard', 'clients', 'kyc', 'aml', 'support', 'risk', 'journal', 'operators', 'money', 'promo', 'settings'],
-  operator: ['dashboard', 'clients', 'kyc', 'aml', 'support', 'risk', 'journal'],
-  finance_operator: ['dashboard', 'clients', 'support', 'journal', 'money', 'promo'],
+  admin: ['dashboard', 'clients', 'my_clients', 'kyc', 'aml', 'support', 'risk', 'journal', 'operators', 'money', 'promo', 'settings'],
+  operator: ['dashboard', 'clients', 'my_clients', 'kyc', 'aml', 'support', 'risk', 'journal'],
+  finance_operator: ['dashboard', 'clients', 'my_clients', 'support', 'journal', 'money', 'promo'],
   support_operator: ['support'],
 };
 
 const SAMPLE_PATH: Record<SectionKey, string[]> = {
   dashboard: ['/'],
   clients: ['/clients', '/clients/00000000-0000-4000-8000-0000000c0001'],
+  my_clients: ['/my-clients'],
   kyc: ['/kyc', '/kyc/u1'],
   aml: ['/aml', '/aml/u1'],
   support: ['/support', '/support/1042', '/support/settings', '/api/support/attachments/x'],
@@ -65,10 +66,11 @@ describe('матрица доступа: роль × раздел', () => {
     }
   });
 
-  it('меню finance_operator: дашборд, клиенты, поддержка (назначенные), журнал, деньги, акции', () => {
+  it('меню finance_operator: дашборд, клиенты, мои клиенты, поддержка (назначенные), журнал, деньги, акции', () => {
     expect(navForRole('finance_operator').map((i) => i.key)).toEqual([
       'dashboard',
       'clients',
+      'my_clients',
       'support',
       'journal',
       'money',

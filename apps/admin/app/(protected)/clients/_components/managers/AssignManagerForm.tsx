@@ -4,14 +4,11 @@ import { useState } from 'react';
 import { useFormState } from 'react-dom';
 import { Select } from '@broker/ui';
 import { assignClientManagerAction, type ManagerActionState } from '@/lib/managers/actions';
+import { managerOptionLabel, type ManagerChoice } from '@/lib/managers/policy';
 import { ActionResult, Field, ReasonField, SubmitButton } from '@/components/control/forms';
 import { MANAGER_ERRORS } from './messages';
 
-export interface ManagerChoice {
-  id: string;
-  displayName: string;
-  clients: number;
-}
+export type { ManagerChoice };
 
 export function AssignManagerForm({
   userId,
@@ -29,12 +26,12 @@ export function AssignManagerForm({
 
   return (
     <form action={action} className="space-y-3">
-      <ActionResult state={state} okText="Менеджер сохранён, запись в журнале." messages={MANAGER_ERRORS} />
+      <ActionResult state={state} okText="Ответственный сохранён, запись в журнале." messages={MANAGER_ERRORS} />
       <input type="hidden" name="userId" value={userId} />
       <Field
-        label={currentManagerId ? 'Новый менеджер' : 'Менеджер'}
+        label={currentManagerId ? 'Новый ответственный' : 'Ответственный сотрудник'}
         htmlFor="managerId"
-        hint={options.length === 0 && !currentManagerId ? 'Нет операторов с флагом «менеджер клиентов» — выдаётся в разделе «Операторы».' : undefined}
+        hint={options.length === 0 && !currentManagerId ? 'Нет активных сотрудников — создаются в разделе «Операторы».' : undefined}
       >
         <Select
           id="managerId"
@@ -46,7 +43,7 @@ export function AssignManagerForm({
           <option value="">— выберите —</option>
           {options.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.displayName} ({m.clients})
+              {managerOptionLabel(m)}
             </option>
           ))}
           {currentManagerId ? <option value="none">Снять менеджера</option> : null}

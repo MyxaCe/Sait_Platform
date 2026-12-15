@@ -85,22 +85,36 @@ export function MyClientsKpis({ summary }: { summary: MyClientsSummary }) {
   );
 }
 
-export function MyClientsPanel({ rows, total }: { rows: MyClientRow[]; total: number }) {
+export function MyClientsPanel({
+  rows,
+  total,
+  title = 'Мои клиенты',
+  allHref = '/my-clients',
+  allLabel = 'Мои клиенты и сделки →',
+  emptyTitle = 'За вами пока нет клиентов',
+}: {
+  rows: MyClientRow[];
+  total: number;
+  title?: string;
+  allHref?: string;
+  allLabel?: string;
+  emptyTitle?: string;
+}) {
   return (
     <Panel
-      title="Мои клиенты"
+      title={title}
       count={total}
       description="Сначала ждущие проверки KYC, затем не подавшие документы, далее — по последнему входу."
       actions={
-        <Link href="/clients?mgr=mine" className="text-accent font-medium hover:underline">
-          Все мои →
+        <Link href={allHref} className="text-accent font-medium hover:underline">
+          {allLabel}
         </Link>
       }
       flush
     >
       <DataTable
         bare
-        aria-label="Мои клиенты"
+        aria-label={title}
         columns={COLUMNS}
         rows={rows}
         rowKey={(c) => c.userId}
@@ -108,7 +122,7 @@ export function MyClientsPanel({ rows, total }: { rows: MyClientRow[]; total: nu
         empty={
           <EmptyState
             size="compact"
-            title="За вами пока нет клиентов"
+            title={emptyTitle}
             description="Клиентов закрепляет администратор — в карточке клиента или массово из реестра."
           />
         }

@@ -22,8 +22,8 @@ import { fmtDate, fmtDateTime } from '@/lib/ui/format';
 import { FilterBar } from './_components/FilterBar';
 import { AML_SHORT, ACCESS_OPTIONS, AML_OPTIONS, KYC_OPTIONS, amlKey } from './_components/compliance-labels';
 import { requireSection } from '@/lib/auth/section-guard';
-import { isClientManager, listClientManagers, type ManagerOption } from '@/lib/managers/queries';
-import { canAssignManagers, managerFilterValue } from '@/lib/managers/policy';
+import { hasAssignedClients, listClientManagers, type ManagerOption } from '@/lib/managers/queries';
+import { canAssignManagers, managerFilterValue, managerOptionLabel } from '@/lib/managers/policy';
 import { BulkAssignBar, RowCheckbox, SelectAllOnPage } from './_components/managers/BulkAssignBar';
 
 export const dynamic = 'force-dynamic';
@@ -155,17 +155,17 @@ export default async function ClientsRegistryPage({
   searchParams: Record<string, string | string[] | undefined>;
 }) {
   const operator = await requireSection('clients');
-  let viewerIsManager = false;
+  let viewerHasClients = false;
   let managers: ManagerOption[] = [];
   try {
-    [viewerIsManager, managers] = await Promise.all([
-      isClientManager(operator.operatorId),
+    [viewerHasClients, managers] = await Promise.all([
+      hasAssignedClients(operator.operatorId),
       listClientManagers(),
     ]);
   } catch (error) {
     console.error('[clients] менеджеры не прочитаны', error instanceof Error ? error.message : error);
   }
-  const query = parseRegistryQuery(searchParams, { defaultMine: viewerIsManager });
+  const query = parseRegistryQuery(searchParams, { defaultMine: viewerHasClients });
   const filtered = hasRegistryFilter(query);
   const canAssign = canAssignManagers(operator.role);
 
@@ -176,13 +176,14 @@ export default async function ClientsRegistryPage({
     console.error('[clients] реестр не прочитан', error instanceof Error ? error.message : error);
   }
 
+  const ownCount = managers.find((m) => m.id === operator.operatorId)?.clients ?? 0;
   const mgrOptions = [
     { value: 'all', label: 'Все клиенты' },
-    ...(viewerIsManager ? [{ value: 'mine', label: 'Мои клиенты' }] : []),
+    { value: 'mine', label: `Мои клиенты (${ownCount})` },
     { value: 'none', label: 'Без менеджера' },
     ...managers
       .filter((m) => m.id !== operator.operatorId)
-      .map((m) => ({ value: m.id, label: `${m.displayName} (${m.clients})` })),
+      .map((m) => ({ value: m.id, label: managerOptionLabel(m) })),
   ];
   const mineView = query.mgr === 'mine';
 

@@ -15,8 +15,8 @@ export async function listClientManagers(db: Queryable = getPool()): Promise<Man
     `SELECT o.id, o.display_name, o.role,
             (SELECT count(*) FROM client_managers cm WHERE cm.manager_id = o.id)::int AS clients
        FROM operators o
-      WHERE o.is_client_manager AND o.disabled_at IS NULL
-        AND o.login NOT LIKE 'system:%' AND o.role IN ${MANAGER_ROLES_SQL}
+      WHERE o.disabled_at IS NULL
+        AND o.login NOT LIKE 'system:%'
       ORDER BY lower(o.display_name)`,
   );
   return r.rows.map((row) => ({
@@ -32,9 +32,19 @@ export async function managerClientCounts(db: Queryable = getPool()): Promise<Ma
   return new Map(r.rows.map((row) => [String(row.manager_id), Number(row.n)]));
 }
 
+export async function hasAssignedClients(operatorId: string, db: Queryable = getPool()): Promise<boolean> {
+  const r = await db.query(
+    `SELECT 1 FROM client_managers WHERE manager_id = $1 LIMIT 1`,
+    [operatorId],
+  );
+  return r.rows.length > 0;
+}
+
 export async function isClientManager(operatorId: string, db: Queryable = getPool()): Promise<boolean> {
   const r = await db.query(
-    `SELECT 1 FROM operators WHERE id = $1 AND is_client_manager AND disabled_at IS NULL`,
+    `SELECT 1 FROM operators o
+      WHERE o.id = $1 AND o.disabled_at IS NULL
+        AND (o.is_client_manager OR EXISTS (SELECT 1 FROM client_managers cm WHERE cm.manager_id = o.id))`,
     [operatorId],
   );
   return r.rows.length > 0;
@@ -150,5 +160,93 @@ export async function listMyClients(managerId: string, limit = 8, db: Queryable 
     lastLoginAt: row.last_login_at ? new Date(row.last_login_at as string | Date).toISOString() : null,
     balanceMinor: row.balance_cents === null || row.balance_cents === undefined ? null : Number(row.balance_cents),
     lastDepositAt: row.last_deposit_at ? new Date(row.last_deposit_at as string | Date).toISOString() : null,
+  }));
+}
+
+export interface ManagerRealTradeRow {
+  id: string;
+  userId: string;
+  clientName: string;
+  clientEmail: string;
+  symbol: string;
+  side: 'buy' | 'sell';
+  volume: number;
+  price: number;
+  realizedPnlCents: number | null;
+  executedAt: string;
+}
+
+export async function listManagerRealTrades(
+  managerId: string,
+  limit = 50,
+  db: Queryable = getPool(),
+): Promise<ManagerRealTradeRow[]> {
+  const r = await db.query(
+    `SELECT t.id, t.user_id, u.full_name, u.email, t.symbol, t.side, t.volume, t.price,
+            t.realized_pnl_cents, t.executed_at
+       FROM real_trades t
+       JOIN client_managers cm ON cm.user_id = t.user_id AND cm.manager_id = $1
+       JOIN users u ON u.id = t.user_id
+      ORDER BY t.executed_at DESC
+      LIMIT $2`,
+    [managerId, limit],
+  );
+  return r.rows.map((row) => ({
+    id: String(row.id),
+    userId: String(row.user_id),
+    clientName: String(row.full_name),
+    clientEmail: String(row.email),
+    symbol: String(row.symbol),
+    side: row.side === 'sell' ? 'sell' : 'buy',
+    volume: Number(row.volume),
+    price: Number(row.price),
+    realizedPnlCents:
+      row.realized_pnl_cents === null || row.realized_pnl_cents === undefined
+        ? null
+        : Number(row.realized_pnl_cents),
+    executedAt: new Date(row.executed_at as string | Date).toISOString(),
+  }));
+}
+
+export interface ManagerRealPositionRow {
+  id: string;
+  userId: string;
+  clientName: string;
+  clientEmail: string;
+  symbol: string;
+  side: 'buy' | 'sell';
+  volume: number;
+  entryPrice: number;
+  currentPrice: number | null;
+  pnlCents: number | null;
+  updatedAt: string | null;
+}
+
+export async function listManagerRealPositions(
+  managerId: string,
+  limit = 100,
+  db: Queryable = getPool(),
+): Promise<ManagerRealPositionRow[]> {
+  const r = await db.query(
+    `SELECT p.id, p.user_id, u.full_name, u.email, p.symbol, p.side, p.volume, p.entry_price, p.updated_at
+       FROM real_positions p
+       JOIN client_managers cm ON cm.user_id = p.user_id AND cm.manager_id = $1
+       JOIN users u ON u.id = p.user_id
+      ORDER BY p.updated_at DESC, p.symbol ASC
+      LIMIT $2`,
+    [managerId, limit],
+  );
+  return r.rows.map((row) => ({
+    id: String(row.id),
+    userId: String(row.user_id),
+    clientName: String(row.full_name),
+    clientEmail: String(row.email),
+    symbol: String(row.symbol),
+    side: row.side === 'sell' ? 'sell' : 'buy',
+    volume: Number(row.volume),
+    entryPrice: Number(row.entry_price),
+    currentPrice: null,
+    pnlCents: null,
+    updatedAt: row.updated_at ? new Date(row.updated_at as string | Date).toISOString() : null,
   }));
 }

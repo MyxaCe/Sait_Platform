@@ -27,7 +27,9 @@ import { fmtAge, fmtDateTime, fmtRelativeDay } from '@/lib/ui/format';
 import { queueStats } from '@broker/support';
 import { getPool } from '@/lib/db';
 import { supportActor } from '@/lib/support/runtime';
-import { getMyClientsSummary, isClientManager, listMyClients } from '@/lib/managers/queries';
+import { getMyClientsSummary, hasAssignedClients, listClientManagers, listMyClients } from '@/lib/managers/queries';
+import { managerFilterValue, resolveDashboardManagerScope } from '@/lib/managers/policy';
+import { DashboardScopeBar } from './_managers/DashboardScopeBar';
 import { MyClientsKpis, MyClientsPanel } from './_managers/MyClientsSection';
 import { getCredentialsAlerts } from '@/lib/credentials/queries';
 import { moneyPool } from '@/lib/crypto/runtime';
@@ -127,24 +129,49 @@ function OpenLink({ href, children = 'Открыть →' }: { href: string; chi
   );
 }
 
-export default async function ControlCenterHome() {
+export default async function ControlCenterHome({
+  searchParams,
+}: {
+  searchParams?: { mgr?: string | string[] };
+}) {
   const operator = await requireSection('dashboard');
   const money = canOperateMoney(operator.role);
   const kyc = canAccessSection(operator.role, 'kyc');
   const aml = canAccessSection(operator.role, 'aml');
 
+  const [ownClients, allStaff] = await Promise.all([
+    hasAssignedClients(operator.operatorId).catch(() => false),
+    listClientManagers().catch(() => []),
+  ]);
+  const rawMgr = typeof searchParams?.mgr === 'string' ? searchParams.mgr : undefined;
+  const scope = resolveDashboardManagerScope({
+    rawMgr,
+    viewerId: operator.operatorId,
+    hasOwnClients: ownClients,
+    staffIds: allStaff.map((m) => m.id),
+  });
+  const activeManagerId = scope.activeManagerId;
+  const activeStaff = activeManagerId
+    ? (allStaff.find((m) => m.id === activeManagerId) ?? null)
+    : null;
+  const ownClientsCount = allStaff.find((m) => m.id === operator.operatorId)?.clients ?? 0;
+
   const [pending, clients, recent, moneySummary, withdrawals] = await Promise.all([
-    kyc ? listPendingClients() : Promise.resolve([] as Awaited<ReturnType<typeof listPendingClients>>),
-    getClientsSummary(),
-    listRecentActions(9),
-    money ? getMoneySummary() : Promise.resolve(null),
-    money ? listPendingWithdrawals(5) : Promise.resolve([] as PendingWithdrawal[]),
+    kyc
+      ? listPendingClients(undefined, activeManagerId)
+      : Promise.resolve([] as Awaited<ReturnType<typeof listPendingClients>>),
+    getClientsSummary(undefined, activeManagerId),
+    listRecentActions(9, undefined, activeManagerId),
+    money ? getMoneySummary(undefined, activeManagerId) : Promise.resolve(null),
+    money ? listPendingWithdrawals(5, undefined, activeManagerId) : Promise.resolve([] as PendingWithdrawal[]),
   ]);
   const supportActorNow = await supportActor();
   const support = supportActorNow ? await queueStats(getPool(), supportActorNow) : null;
-  const manager = await isClientManager(operator.operatorId).catch(() => false);
-  const [mySummary, myClients] = manager
-    ? await Promise.all([getMyClientsSummary(operator.operatorId), listMyClients(operator.operatorId, 8)])
+  const [scopedSummary, scopedClients] = activeManagerId
+    ? await Promise.all([
+        getMyClientsSummary(activeManagerId).catch(() => null),
+        listMyClients(activeManagerId, 8).catch(() => []),
+      ])
     : [null, []];
   const credAlerts = operator.role === 'admin' ? await getCredentialsAlerts(moneyPool()).catch(() => null) : null;
   const transfers =
@@ -152,17 +179,37 @@ export default async function ControlCenterHome() {
   const withdrawMode = money ? await getWithdrawMode().catch(() => null) : null;
   const oldest = pending[0];
   const overdue = pending.filter((p) => isOverdue(p.updatedAt)).length;
+  const clientsHref =
+    scope.filter === 'all'
+      ? '/clients?mgr=all'
+      : scope.filter === 'mine'
+        ? '/clients?mgr=mine'
+        : `/clients?mgr=${scope.filter.managerId}`;
+  const scopeDescription =
+    scope.filter === 'mine'
+      ? 'Показаны ваши закреплённые клиенты. Переключить на всех или другого сотрудника — фильтром ниже.'
+      : activeStaff
+        ? `Показаны клиенты сотрудника: ${activeStaff.displayName}.`
+        : 'Где вас ждут и что произошло на платформе (все клиенты).';
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Дашборд"
-        description="Где вас ждут и что произошло на платформе."
+        description={scopeDescription}
         meta={
           <span className="tabular-nums">
             Срез на {fmtDateTime(new Date())} · данные на момент открытия страницы
           </span>
         }
+      />
+
+      <DashboardScopeBar
+        value={managerFilterValue(scope.filter)}
+        viewerId={operator.operatorId}
+        hasOwnClients={ownClients}
+        ownClientsCount={ownClientsCount}
+        staff={allStaff}
       />
 
       {withdrawMode ? <WithdrawModeBanner state={withdrawMode} isAdmin={operator.role === 'admin'} /> : null}
@@ -181,7 +228,7 @@ export default async function ControlCenterHome() {
         </details>
       ) : null}
 
-      {mySummary ? <MyClientsKpis summary={mySummary} /> : null}
+      {scopedSummary && scope.filter === 'mine' ? <MyClientsKpis summary={scopedSummary} /> : null}
 
       {transfers && transfers.outgoing + transfers.inbound + transfers.refundTasks > 0 ? (
         <Callout
@@ -223,14 +270,14 @@ export default async function ControlCenterHome() {
           label="Клиенты"
           value={clients.total}
           hint={`подтверждены ${clients.verified} · новые за 7 дн ${clients.newLast7d}`}
-          action={<OpenLink href="/clients" />}
+          action={<OpenLink href={clientsHref} />}
         />
         <KpiTile
           label="Заблокированы"
           value={clients.blocked}
           tone={clients.blocked > 0 ? 'negative' : 'default'}
           hint="вход в кабинет и терминал закрыт"
-          action={<OpenLink href="/clients" />}
+          action={<OpenLink href={clientsHref} />}
         />
       </section>
 
@@ -331,7 +378,24 @@ export default async function ControlCenterHome() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
-          {mySummary ? <MyClientsPanel rows={myClients} total={mySummary.total} /> : null}
+          {scopedSummary ? (
+            <MyClientsPanel
+              rows={scopedClients}
+              total={scopedSummary.total}
+              title={
+                scope.filter === 'mine'
+                  ? 'Мои клиенты'
+                  : `Клиенты: ${activeStaff?.displayName ?? 'сотрудника'}`
+              }
+              allHref={scope.filter === 'mine' ? '/my-clients' : clientsHref}
+              allLabel={scope.filter === 'mine' ? 'Мои клиенты и сделки →' : 'Все клиенты сотрудника →'}
+              emptyTitle={
+                scope.filter === 'mine'
+                  ? 'За вами пока нет клиентов'
+                  : 'За этим сотрудником пока нет клиентов'
+              }
+            />
+          ) : null}
 
           {kyc ? (
           <Panel

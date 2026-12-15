@@ -3,6 +3,7 @@ import type { OperatorRole } from '@/lib/auth/session';
 export type SectionKey =
   | 'dashboard'
   | 'clients'
+  | 'my_clients'
   | 'kyc'
   | 'aml'
   | 'support'
@@ -24,6 +25,7 @@ export const ALL_ROLES: readonly OperatorRole[] = ['admin', 'operator', 'finance
 export const SECTIONS: Record<SectionKey, SectionAccess> = {
   dashboard: { roles: ['admin', 'operator', 'finance_operator'], paths: ['/'], exact: true },
   clients: { roles: ['admin', 'operator', 'finance_operator'], paths: ['/clients'] },
+  my_clients: { roles: ['admin', 'operator', 'finance_operator'], paths: ['/my-clients'] },
   kyc: { roles: ['admin', 'operator'], paths: ['/kyc'] },
   aml: { roles: ['admin', 'operator'], paths: ['/aml'] },
   support: {
@@ -45,6 +47,7 @@ export const COMMON_PATHS: readonly string[] = ['/enroll', '/api/health'];
 const SECTION_HOME: Record<SectionKey, string> = {
   dashboard: '/',
   clients: '/clients',
+  my_clients: '/my-clients',
   kyc: '/kyc',
   aml: '/aml',
   support: '/support',

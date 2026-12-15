@@ -12,7 +12,9 @@ import {
   BULK_ASSIGN_LIMIT,
   canAssignManagers,
   managerFilterValue,
+  managerOptionLabel,
   parseManagerFilter,
+  resolveDashboardManagerScope,
   roleCanManageClients,
 } from './policy';
 import { MANAGER_ROLES_SQL } from './queries';
@@ -36,9 +38,9 @@ function fakePool(state: {
       calls.push({ sql, params });
       const s = sql.replace(/\s+/g, ' ');
       if (/^(BEGIN|COMMIT|ROLLBACK)/.test(s.trim())) return { rows: [] };
-      if (s.includes('FROM operators WHERE id = $1') && s.includes('is_client_manager, disabled_at FROM')) {
+      if (s.includes('FROM operators WHERE id = $1') && s.includes('is_client_manager, disabled_at, login FROM')) {
         const m = state.managers[params[0] as string];
-        return { rows: m ? [{ id: params[0], ...m }] : [] };
+        return { rows: m ? [{ id: params[0], login: m.login ?? 'staff', ...m }] : [] };
       }
       if (s.includes('SELECT role, is_client_manager, disabled_at, login FROM operators')) {
         const m = state.managers[params[0] as string];
@@ -91,9 +93,9 @@ function fakePool(state: {
 
 const baseState = () => ({
   managers: {
-    [MGR]: { display_name: 'Анна Менеджер', role: 'operator', is_client_manager: true, disabled_at: null },
-    [MGR2]: { display_name: 'Борис Финансы', role: 'finance_operator', is_client_manager: true, disabled_at: null },
-  } as Record<string, { display_name: string; role: string; is_client_manager: boolean; disabled_at: string | null }>,
+    [MGR]: { display_name: 'Анна Менеджер', role: 'operator', is_client_manager: true, disabled_at: null, login: 'anna' },
+    [MGR2]: { display_name: 'Борис Финансы', role: 'finance_operator', is_client_manager: true, disabled_at: null, login: 'boris' },
+  } as Record<string, { display_name: string; role: string; is_client_manager: boolean; disabled_at: string | null; login?: string }>,
   users: [U1, U2],
   assigned: {} as Record<string, string>,
 });
@@ -115,6 +117,30 @@ describe('менеджеры · политика', () => {
     expect(parseManagerFilter(MGR.toUpperCase(), 'all')).toEqual({ managerId: MGR });
     expect(managerFilterValue({ managerId: MGR })).toBe(MGR);
   });
+
+  it('дашборд по умолчанию показывает своих клиентов, если они есть, иначе — всех', () => {
+    expect(resolveDashboardManagerScope({ rawMgr: undefined, viewerId: ADMIN, hasOwnClients: true, staffIds: [ADMIN, MGR] })).toEqual({
+      filter: 'mine',
+      activeManagerId: ADMIN,
+    });
+    expect(resolveDashboardManagerScope({ rawMgr: undefined, viewerId: ADMIN, hasOwnClients: false, staffIds: [ADMIN, MGR] })).toEqual({
+      filter: 'all',
+      activeManagerId: null,
+    });
+    expect(resolveDashboardManagerScope({ rawMgr: 'all', viewerId: ADMIN, hasOwnClients: true, staffIds: [ADMIN, MGR] })).toEqual({
+      filter: 'all',
+      activeManagerId: null,
+    });
+    expect(resolveDashboardManagerScope({ rawMgr: MGR, viewerId: ADMIN, hasOwnClients: true, staffIds: [ADMIN, MGR] })).toEqual({
+      filter: { managerId: MGR },
+      activeManagerId: MGR,
+    });
+    expect(resolveDashboardManagerScope({ rawMgr: ADMIN, viewerId: ADMIN, hasOwnClients: true, staffIds: [ADMIN, MGR] })).toEqual({
+      filter: 'mine',
+      activeManagerId: ADMIN,
+    });
+    expect(managerOptionLabel({ id: ADMIN, displayName: 'Вадим', role: 'admin', clients: 3 })).toBe('Вадим · админ (3)');
+  });
 });
 
 describe('менеджеры · назначение (транзакционное ядро)', () => {
@@ -132,11 +158,25 @@ describe('менеджеры · назначение (транзакционно
     expect(await assignClientManagers({ actorId: ADMIN, userIds: ['1; DROP'], managerId: MGR, reason: 'r' }, f.pool)).toEqual({ ok: false, reason: 'invalidClient' });
   });
 
-  it('менеджер без флага / отключённый / support_operator — непригоден, ничего не пишется', async () => {
+  it('активный сотрудник любой роли (включая admin) без флага is_client_manager — может быть назначен', async () => {
     for (const m of [
-      { display_name: 'x', role: 'operator', is_client_manager: false, disabled_at: null },
-      { display_name: 'x', role: 'operator', is_client_manager: true, disabled_at: '2026-11-01' },
-      { display_name: 'x', role: 'support_operator', is_client_manager: true, disabled_at: null },
+      { display_name: 'Админ', role: 'admin', is_client_manager: false, disabled_at: null, login: 'adm' },
+      { display_name: 'Оператор', role: 'operator', is_client_manager: false, disabled_at: null, login: 'op' },
+      { display_name: 'Поддержка', role: 'support_operator', is_client_manager: false, disabled_at: null, login: 'sup' },
+    ]) {
+      const st = baseState();
+      st.managers[MGR] = m;
+      const f = fakePool(st);
+      const r = await assignClientManagers({ actorId: ADMIN, userIds: [U1], managerId: MGR, reason: 'r' }, f.pool);
+      expect(r).toEqual({ ok: true, changed: 1, unchanged: 0 });
+      expect(f.state.assigned[U1]).toBe(MGR);
+    }
+  });
+
+  it('отключённый или системный оператор — непригоден, ничего не пишется', async () => {
+    for (const m of [
+      { display_name: 'x', role: 'operator', is_client_manager: true, disabled_at: '2026-11-01', login: 'off' },
+      { display_name: 'sys', role: 'admin', is_client_manager: true, disabled_at: null, login: 'system:cabinet' },
     ]) {
       const st = baseState();
       st.managers[MGR] = m;

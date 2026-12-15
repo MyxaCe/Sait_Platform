@@ -32,22 +32,21 @@ interface ManagerRow {
 
 async function loadEligibleManager(db: Queryable, managerId: string): Promise<ManagerRow | null> {
   const r = await db.query(
-    `SELECT id, display_name, role, is_client_manager, disabled_at
+    `SELECT id, display_name, role, is_client_manager, disabled_at, login
        FROM operators WHERE id = $1`,
     [managerId],
   );
   const row = r.rows[0] as
-    | { id: string; display_name: string; role: string; is_client_manager: boolean; disabled_at: unknown }
+    | { id: string; display_name: string; role: string; is_client_manager: boolean; disabled_at: unknown; login?: string }
     | undefined;
   if (!row) return null;
-  if (row.disabled_at || !row.is_client_manager) return null;
-  let role;
+  if (row.disabled_at) return null;
+  if (typeof row.login === 'string' && row.login.startsWith('system:')) return null;
   try {
-    role = asRole(row.role);
+    asRole(row.role);
   } catch {
     return null;
   }
-  if (!roleCanManageClients(role)) return null;
   return { id: row.id, displayName: row.display_name };
 }
 

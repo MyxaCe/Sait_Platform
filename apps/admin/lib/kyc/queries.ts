@@ -153,20 +153,39 @@ function asDocKind(value: unknown): KycDocKind {
   throw new Error(`kyc_documents.doc_kind вне допустимого множества: ${String(value)}`);
 }
 
-export async function listPendingClients(db: Queryable = getPool()): Promise<PendingClient[]> {
-  const result = await db.query(
-    `SELECT cv.user_id,
-            u.full_name,
-            u.email,
-            cv.updated_at,
-            COUNT(d.id) AS document_count
-       FROM client_verification cv
-       JOIN users u ON u.id = cv.user_id
-       LEFT JOIN kyc_documents d ON d.user_id = cv.user_id
-      WHERE cv.state = 'pending'
-      GROUP BY cv.user_id, u.full_name, u.email, cv.updated_at
-      ORDER BY cv.updated_at ASC`,
-  );
+export async function listPendingClients(
+  db: Queryable = getPool(),
+  managerId: string | null = null,
+): Promise<PendingClient[]> {
+  const result = managerId
+    ? await db.query(
+        `SELECT cv.user_id,
+                u.full_name,
+                u.email,
+                cv.updated_at,
+                COUNT(d.id) AS document_count
+           FROM client_verification cv
+           JOIN client_managers cm ON cm.user_id = cv.user_id AND cm.manager_id = $1
+           JOIN users u ON u.id = cv.user_id
+           LEFT JOIN kyc_documents d ON d.user_id = cv.user_id
+          WHERE cv.state = 'pending'
+          GROUP BY cv.user_id, u.full_name, u.email, cv.updated_at
+          ORDER BY cv.updated_at ASC`,
+        [managerId],
+      )
+    : await db.query(
+        `SELECT cv.user_id,
+                u.full_name,
+                u.email,
+                cv.updated_at,
+                COUNT(d.id) AS document_count
+           FROM client_verification cv
+           JOIN users u ON u.id = cv.user_id
+           LEFT JOIN kyc_documents d ON d.user_id = cv.user_id
+          WHERE cv.state = 'pending'
+          GROUP BY cv.user_id, u.full_name, u.email, cv.updated_at
+          ORDER BY cv.updated_at ASC`,
+      );
   return result.rows.map((r) => ({
     userId: r.user_id as string,
     fullName: r.full_name as string,

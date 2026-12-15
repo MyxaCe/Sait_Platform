@@ -6,7 +6,7 @@ import { Select } from '@broker/ui';
 import { bulkAssignManagerAction, type ManagerActionState } from '@/lib/managers/actions';
 import { ActionResult, Field, ReasonField, SubmitButton } from '@/components/control/forms';
 import { MANAGER_ERRORS } from './messages';
-import type { ManagerChoice } from './AssignManagerForm';
+import { managerOptionLabel, type ManagerChoice } from '@/lib/managers/policy';
 
 export const BULK_FORM_ID = 'bulk-assign-managers';
 
@@ -85,7 +85,7 @@ export function BulkAssignBar({ managers }: { managers: ManagerChoice[] }) {
             <option value="">— выберите —</option>
             {managers.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.displayName} ({m.clients})
+                {managerOptionLabel(m)}
               </option>
             ))}
             <option value="none">Снять менеджера</option>

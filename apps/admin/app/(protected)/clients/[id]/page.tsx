@@ -710,15 +710,12 @@ export default async function ClientCardPage({
               </div>
             </Panel>
           ) : null}
-          <div className="grid gap-5 xl:grid-cols-2">
-            <Panel title="Правила ввода и вывода" description="Итог настроек платформы и флагов клиента" className="self-start">
-              <PolicySummary policy={policy} allowance={kycAllowance} />
-            </Panel>
+          <div className="grid items-stretch gap-5 xl:grid-cols-2">
             {canMoney ? (
               <Panel
                 title="Зачислить вручную"
                 description="Если клиент не может пополнить счёт через USDT TRC20: зачисление на реальный счёт с основанием, через денежную команду."
-                className="self-start"
+                className="flex h-full flex-col"
               >
                 <ManualCreditForm userId={card.userId} clientName={card.fullName} clientEmail={card.email} />
               </Panel>
@@ -727,15 +724,19 @@ export default async function ClientCardPage({
               <Panel
                 title="Вывести вручную"
                 description="Если вывод прошёл вне блокчейна (на карту / P2P): списание с реального счёта с основанием через денежную команду. Основание увидит клиент в истории операций."
-                className="self-start"
+                className="flex h-full flex-col"
               >
                 <ManualDebitForm userId={card.userId} clientName={card.fullName} clientEmail={card.email} />
               </Panel>
             ) : null}
+            <Panel title="Правила ввода и вывода" description="Итог настроек платформы и флагов клиента" className="flex h-full flex-col">
+              <PolicySummary policy={policy} allowance={kycAllowance} />
+            </Panel>
             {canMoney ? (
               <Panel
                 title="Денежные флаги клиента"
                 description="Изменение — с основанием, пишется в журнал. Заморозка сначала ставится в терминале."
+                className="flex h-full flex-col"
               >
                 <MoneyFlagsPanel
                   userId={card.userId}
@@ -753,6 +754,7 @@ export default async function ClientCardPage({
                 title="Ручной вывод"
                 description="Изменение — с основанием, пишется в журнал. Клиент флаг не видит."
                 actions={manualOnly ? <ToneBadge tone="warning">только ручной вывод</ToneBadge> : undefined}
+                className="flex h-full flex-col"
               >
                 <ManualOnlyPanel userId={card.userId} manualOnly={manualOnly} />
               </Panel>
@@ -761,6 +763,7 @@ export default async function ClientCardPage({
               <Panel
                 title="Лимит вывода без верификации"
                 description="Сколько клиент может вывести суммарно, пока не прошёл KYC. Изменение — с основанием, пишется в журнал."
+                className="flex h-full flex-col"
               >
                 <WithdrawLimitPanel
                   userId={card.userId}
