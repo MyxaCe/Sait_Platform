@@ -89,7 +89,9 @@ export interface DepositView {
 
 export interface WithdrawalView {
   id: string;
+  source: 'chain' | 'admin';
   toAddress: string;
+  label: string | null;
   amountMinor: number;
   status: string;
   rejectReason: string | null;
@@ -137,18 +139,44 @@ export async function listMyDeposits(userId: string): Promise<DepositView[]> {
 }
 
 export async function listMyWithdrawals(userId: string): Promise<WithdrawalView[]> {
-  const r = await getPool().query(
-    `SELECT id, to_address, amount_minor, status, reject_reason, payout_tx_hash, requested_at
-       FROM crypto_withdrawals WHERE user_id = $1 ORDER BY requested_at DESC LIMIT 50`,
-    [userId],
-  );
-  return r.rows.map((w) => ({
-    id: w.id,
-    toAddress: w.to_address,
-    amountMinor: Number(w.amount_minor),
-    status: w.status,
-    rejectReason: w.reject_reason,
-    payoutTxHash: w.payout_tx_hash,
-    requestedAt: w.requested_at,
-  }));
+  const [chain, admin] = await Promise.all([
+    getPool().query(
+      `SELECT id, to_address, amount_minor, status, reject_reason, payout_tx_hash, requested_at
+         FROM crypto_withdrawals WHERE user_id = $1 ORDER BY requested_at DESC LIMIT 50`,
+      [userId],
+    ),
+    getPool().query(
+      `SELECT id, amount_minor, basis_ref, executed_at
+         FROM money_commands
+        WHERE account_id = $1 AND type = 'debit' AND state = 'executed' AND executed_at IS NOT NULL
+        ORDER BY executed_at DESC LIMIT 50`,
+      [userId],
+    ),
+  ]);
+  return [
+    ...chain.rows.map((w) => ({
+      id: w.id,
+      source: 'chain' as const,
+      toAddress: w.to_address,
+      label: null,
+      amountMinor: Number(w.amount_minor),
+      status: w.status,
+      rejectReason: w.reject_reason,
+      payoutTxHash: w.payout_tx_hash,
+      requestedAt: w.requested_at,
+    })),
+    ...admin.rows.map((c) => ({
+      id: c.id,
+      source: 'admin' as const,
+      toAddress: '',
+      label: typeof c.basis_ref === 'string' && c.basis_ref.trim() ? c.basis_ref.trim() : null,
+      amountMinor: Number(c.amount_minor),
+      status: 'settled',
+      rejectReason: null,
+      payoutTxHash: null,
+      requestedAt: c.executed_at,
+    })),
+  ]
+    .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
+    .slice(0, 50);
 }

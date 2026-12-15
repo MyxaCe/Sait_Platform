@@ -671,6 +671,7 @@
     "walletTabs": "Vorgang",
     "opDeposit": "Einzahlung",
     "opAdminCredit": "Gutschrift durch die Verwaltung",
+    "opAdminDebit": "Auszahlung durch die Verwaltung",
     "opWithdrawal": "Auszahlung",
     "historyOperations": "Vorgangsverlauf",
     "historyEmptyOps": "Noch keine Vorgänge",

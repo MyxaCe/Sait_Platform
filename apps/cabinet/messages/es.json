@@ -671,6 +671,7 @@
     "walletTabs": "Operación",
     "opDeposit": "Depósito",
     "opAdminCredit": "Abono de la administración",
+    "opAdminDebit": "Retiro de la administración",
     "opWithdrawal": "Retiro",
     "historyOperations": "Historial de movimientos",
     "historyEmptyOps": "Aún no hay movimientos",
