@@ -156,12 +156,12 @@ function AmendModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Изменить открытую позицию"
     >
-      <div className="border-border bg-surface max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border p-5 shadow-2xl">
+      <div className="border-border-strong bg-card max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border p-5 shadow-2xl">
         <div className="border-border mb-4 flex items-center justify-between border-b pb-3">
           <div>
             <h3 className="text-primary text-base font-semibold">
@@ -442,12 +442,12 @@ function CloseModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Закрыть или аннулировать позицию"
     >
-      <div className="border-border bg-surface max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border p-5 shadow-2xl">
+      <div className="border-border-strong bg-card max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border p-5 shadow-2xl">
         <div className="border-border mb-4 flex items-center justify-between border-b pb-3">
           <div>
             <h3 className="text-primary text-base font-semibold">
@@ -551,7 +551,7 @@ function CloseModal({
                       value={exitPrice}
                       onChange={(e) => setExitPrice(e.target.value)}
                       placeholder="Цена закрытия"
-                      className="border-border bg-surface text-primary h-8 w-40 rounded-md border px-2.5 text-sm tabular-nums focus:border-accent focus:outline-none"
+                      className="border-border bg-sunken text-primary h-8 w-40 rounded-md border px-2.5 text-sm tabular-nums focus:border-accent focus:outline-none"
                     />
                     <button
                       type="button"

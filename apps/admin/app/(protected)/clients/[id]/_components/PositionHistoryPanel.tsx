@@ -119,7 +119,7 @@ function RestoreRowButton({ row }: { row: AdminPositionActionRow }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Основание восстановления (обязательно)"
-            className="border-border bg-surface text-primary placeholder:text-muted h-8 w-full rounded border px-2 text-xs focus:border-accent focus:outline-none"
+            className="border-border bg-sunken text-primary placeholder:text-muted h-8 w-full rounded border px-2 text-xs focus:border-accent focus:outline-none"
           />
           <div className="flex justify-end gap-1.5">
             <button
