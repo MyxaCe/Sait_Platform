@@ -20,7 +20,8 @@ export type ActionGroup =
   | 'client_auth'
   | 'managers'
   | 'credentials'
-  | 'transfers';
+  | 'transfers'
+  | 'positions';
 
 export const ACTION_GROUPS: { key: ActionGroup; label: string }[] = [
   { key: 'kyc', label: 'Верификация (KYC)' },
@@ -43,6 +44,7 @@ export const ACTION_GROUPS: { key: ActionGroup; label: string }[] = [
   { key: 'managers', label: 'Менеджеры клиентов' },
   { key: 'credentials', label: 'Учётные данные клиента: email, пароль, 2FA, адрес вывода' },
   { key: 'transfers', label: 'Переводы клиентов между платформами' },
+  { key: 'positions', label: 'Позиции клиентов (правка и закрытие админом)' },
 ];
 
 export interface ActionMeta {
@@ -115,6 +117,26 @@ export const ACTION_LABELS: Record<string, ActionMeta> = {
     label: 'Изменён лимит вывода без верификации',
     tone: 'warning',
     group: 'client_money',
+  },
+  'client.position.amended': {
+    label: 'Позиция изменена админом',
+    tone: 'warning',
+    group: 'positions',
+  },
+  'client.position.closed': {
+    label: 'Позиция закрыта админом',
+    tone: 'warning',
+    group: 'positions',
+  },
+  'client.position.voided': {
+    label: 'Позиция аннулирована админом',
+    tone: 'negative',
+    group: 'positions',
+  },
+  'client.position.restored': {
+    label: 'Позиция восстановлена админом',
+    tone: 'info',
+    group: 'positions',
   },
 
   'crypto.deposit.claimed': { label: 'Пополнение заявлено', tone: 'info', group: 'deposit' },

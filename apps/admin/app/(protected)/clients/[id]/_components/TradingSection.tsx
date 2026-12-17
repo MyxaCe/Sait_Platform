@@ -8,6 +8,8 @@ import {
   type DataTableColumn,
 } from '@broker/ui';
 import type { TerminalOpenPosition } from '@broker/money';
+import type { TerminalInstrumentItem } from '@/lib/positions/client';
+import { AdminPositionRowActions } from './AdminPositionControls';
 import {
   RECENT_TRADES_LIMIT,
   type ClientTrading,
@@ -55,27 +57,66 @@ function tradeColumns(currency: string): DataTableColumn<TradingTrade>[] {
   ];
 }
 
-function livePositionColumns(currency: string): DataTableColumn<TerminalOpenPosition>[] {
-  return [
+function livePositionColumns(
+  currency: string,
+  adminCtx?: {
+    userId: string;
+    kind: 'demo' | 'real';
+    instruments: TerminalInstrumentItem[];
+  },
+): DataTableColumn<TerminalOpenPosition>[] {
+  const cols: DataTableColumn<TerminalOpenPosition>[] = [
     { key: 'symbol', header: 'Инструмент', cell: (p) => <span className="font-medium">{p.symbol}</span> },
     { key: 'side', header: 'Сторона', width: '8rem', cell: (p) => <SideCell side={p.side} /> },
-    { key: 'volume', header: 'Объём', numeric: true, width: '8rem', cell: (p) => num(p.volume) },
-    { key: 'entry', header: 'Цена входа', numeric: true, width: '9rem', cell: (p) => num(p.entryPrice) },
+    { key: 'volume', header: 'Объём', numeric: true, width: '7.5rem', cell: (p) => num(p.volume) },
+    { key: 'entry', header: 'Цена входа', numeric: true, width: '8.5rem', cell: (p) => num(p.entryPrice) },
     {
       key: 'mark',
       header: 'Текущая цена',
       numeric: true,
-      width: '9rem',
+      width: '8.5rem',
       cell: (p) => (p.markPrice !== null ? num(p.markPrice) : '—'),
+    },
+    {
+      key: 'sltp',
+      header: 'SL / TP',
+      numeric: true,
+      width: '9rem',
+      cell: (p) =>
+        p.stopLoss !== null || p.takeProfit !== null ? (
+          <span className="text-muted text-xs tabular-nums">
+            {p.stopLoss !== null ? num(p.stopLoss) : '—'} / {p.takeProfit !== null ? num(p.takeProfit) : '—'}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
     },
     {
       key: 'pnl',
       header: `P&L, ${currency}`,
       numeric: true,
-      width: '9rem',
+      width: '8.5rem',
       cell: (p) => <Money minor={p.unrealizedPnlMinor} currency={currency} signed tone="auto" hideCurrency />,
     },
   ];
+  if (adminCtx) {
+    cols.push({
+      key: 'actions',
+      header: <span className="sr-only">Действия</span>,
+      align: 'right',
+      width: '11.5rem',
+      cell: (p) => (
+        <AdminPositionRowActions
+          userId={adminCtx.userId}
+          accountKind={adminCtx.kind}
+          currency={currency}
+          position={p}
+          instruments={adminCtx.instruments}
+        />
+      ),
+    });
+  }
+  return cols;
 }
 
 export interface LiveAccount {
@@ -133,11 +174,17 @@ export function TradingSection({
   title,
   kind,
   live,
+  userId,
+  isAdmin = false,
+  instruments = [],
 }: {
   trading: ClientTrading;
   title: string;
   kind: 'demo' | 'real';
   live?: LiveAccount | null;
+  userId?: string;
+  isAdmin?: boolean;
+  instruments?: TerminalInstrumentItem[];
 }) {
   const currency = trading.account?.currency ?? (kind === 'real' ? 'USDT' : 'USD');
   const livePositions = live?.opened && Array.isArray(live.positions) ? live.positions : null;
@@ -181,7 +228,10 @@ export function TradingSection({
           <DataTable
             bare
             aria-label={`Открытые позиции — ${title}`}
-            columns={livePositionColumns(currency)}
+            columns={livePositionColumns(
+              currency,
+              isAdmin && userId ? { userId, kind, instruments } : undefined,
+            )}
             rows={livePositions}
             rowKey={(p) => p.id}
             empty={<EmptyState size="compact" title="Открытых позиций нет" />}

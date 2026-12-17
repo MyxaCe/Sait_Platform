@@ -28,6 +28,9 @@ import { ViewDocumentButton } from './_components/ViewDocumentButton';
 import { canAccessSection, canViewKycDocuments } from '@/components/shell/sections';
 import { BlockPanel } from './_components/BlockPanel';
 import { AccountStats, TradingSection, type LiveAccount } from './_components/TradingSection';
+import { PositionHistoryPanel } from './_components/PositionHistoryPanel';
+import { listTerminalInstruments } from '@/lib/positions/client';
+import { listClientPositionActions } from '@/lib/positions/store';
 import { MoneyFlagsPanel } from './_components/MoneyFlagsPanel';
 import { getClientTrading } from '@/lib/clients/trading';
 import {
@@ -339,6 +342,13 @@ export default async function ClientCardPage({
   const openDemoCount = liveDemo?.opened && Array.isArray(liveDemo.positions) ? liveDemo.positions.length : demo.positions.length;
   const canMoney = canOperateMoney(operator?.role);
   const isAdmin = operator?.role === 'admin';
+  const [terminalInstruments, positionActions] =
+    tab === 'trading' && isAdmin
+      ? await Promise.all([
+          listTerminalInstruments().catch(() => []),
+          listClientPositionActions(card.userId).catch(() => []),
+        ])
+      : [[], []];
   const canDocs = canViewKycDocuments(operator?.role);
   const canKyc = canAccessSection(operator?.role, 'kyc');
   const canAml = canAccessSection(operator?.role, 'aml');
@@ -656,8 +666,25 @@ export default async function ClientCardPage({
 
       {tab === 'trading' ? (
         <div className="space-y-8">
-          <TradingSection trading={real} title="Реальный счёт" kind="real" live={liveReal} />
-          <TradingSection trading={demo} title="Демо-счёт" kind="demo" live={liveOf('demo')} />
+          <TradingSection
+            trading={real}
+            title="Реальный счёт"
+            kind="real"
+            live={liveReal}
+            userId={card.userId}
+            isAdmin={isAdmin}
+            instruments={terminalInstruments}
+          />
+          <TradingSection
+            trading={demo}
+            title="Демо-счёт"
+            kind="demo"
+            live={liveOf('demo')}
+            userId={card.userId}
+            isAdmin={isAdmin}
+            instruments={terminalInstruments}
+          />
+          {isAdmin ? <PositionHistoryPanel rows={positionActions} /> : null}
         </div>
       ) : null}
 

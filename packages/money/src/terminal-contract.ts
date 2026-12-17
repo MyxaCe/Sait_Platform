@@ -101,6 +101,7 @@ export function parseMoneyMoveResponse(body: unknown): MoneyMoveResult | null {
 
 export interface TerminalOpenPosition {
   id: string;
+  instrumentId?: number | null;
   symbol: string;
   side: 'buy' | 'sell';
   volume: number;
@@ -111,6 +112,9 @@ export interface TerminalOpenPosition {
   stopLoss: number | null;
   takeProfit: number | null;
   leverage: number | null;
+  priceDecimals?: number | null;
+  qtyDecimals?: number | null;
+  contractSize?: string | null;
 }
 
 export interface TerminalAccount {
@@ -146,8 +150,13 @@ function parsePositions(raw: unknown): TerminalOpenPosition[] | null {
     const entryPrice = numOrNull(p.entry_price);
     if (!symbol || !side || volume === null || entryPrice === null) continue;
     const id = typeof p.id === 'string' && p.id ? p.id : `${symbol}-${side}-${out.length}`;
+    const instrumentId = numOrNull(p.instrument_id);
+    const priceDecimals = numOrNull(p.price_decimals);
+    const qtyDecimals = numOrNull(p.qty_decimals);
+    const contractSize = typeof p.contract_size === 'string' ? p.contract_size : null;
     out.push({
       id,
+      ...(instrumentId !== null ? { instrumentId } : {}),
       symbol,
       side,
       volume,
@@ -158,6 +167,9 @@ function parsePositions(raw: unknown): TerminalOpenPosition[] | null {
       stopLoss: numOrNull(p.stop_loss),
       takeProfit: numOrNull(p.take_profit),
       leverage: numOrNull(p.leverage),
+      ...(priceDecimals !== null ? { priceDecimals } : {}),
+      ...(qtyDecimals !== null ? { qtyDecimals } : {}),
+      ...(contractSize !== null ? { contractSize } : {}),
     });
   }
   return out;
